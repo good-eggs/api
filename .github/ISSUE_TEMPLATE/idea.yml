@@ -1,0 +1,11 @@
+name: An idea
+description: An endpoint, a field or a change you would like.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes: { label: What you are trying to do, description: 'The other system and what it needs from the charity’s records.' }
+    validations: { required: true }
+  - type: textarea
+    id: shape
+    attributes: { label: What would help, description: 'An endpoint or field, if you have one in mind. The API is read only and leaves out notes and special category data on purpose.' }
