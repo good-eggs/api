@@ -4,4 +4,4 @@
 /.github/           @drfarr
 /Dockerfile         @drfarr
 /cloudbuild.yaml    @drfarr
-/db/                @drfarr
+/src/upstream.ts    @drfarr

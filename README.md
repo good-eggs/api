@@ -1,93 +1,55 @@
 # Good Eggs API
 
-The charity API (`/api/v1`) as its own service: a [Hono](https://hono.dev) app that reads the platform's Postgres and writes nothing to it.
-The few changes the API takes are passed to the platform's own app.
-A charity's admin makes a token in Manage, ticks what it may read, and another system (a newsletter tool, an accounts
-package, a report) reads the charity's records from the charity's own address.
+The front door of the Good Eggs charity API: a small [Hono](https://hono.dev) service on `api.goodeggs.net`. A
+charity's admin makes a token in Manage, ticks what it may do, and another system (a newsletter tool, an accounts
+package, a report) reads and updates the charity's records.
 
 ```bash
 curl -H "Authorization: Bearer ge_api_…" https://api.goodeggs.net/v1/people
 ```
 
-Two addresses answer the same:
+The reference, with every endpoint and field, is at <https://api.goodeggs.net/docs>.
 
-| Address | Whose records |
+## What this service is, and is not
+
+It is an external API in front of the platform. It has **no database access**, no table definitions and no rules
+about a charity's records. Every request is answered by the platform's own app (a private repository); this service
+passes the request on and gives the answer back as it came.
+
+| Here | In the platform's app |
 |---|---|
-| `https://api.goodeggs.net/v1/…` (the hostname in `API_HOST`) | The charity the token belongs to. |
-| `https://your-charity.example/api/v1/…` | That hostname's charity; the token must be that charity's. |
+| The API hostname and its `/v1` address | Tokens: making, checking, revoking, what each may do |
+| A rate limit by caller's address, before the app sees a request | Which charity a token belongs to, and that charity's records |
+| Refusing methods the API never takes, and oversized bodies | What an answer leaves out (notes, special category data) |
+| The browsable reference at `/docs` | The rules for a change, the audit trail, the OpenAPI file |
+| Generated TypeScript types for the API (`src/types.ts`) | The database: every table and migration |
 
-## What lives where
+So a mistake here cannot leak a record: this service never holds one it was not handed by the app for that caller.
 
-| Here | In the main repo (`good-eggs/good-eggs`) |
-|---|---|
-| Serving `/api/v1`: the gates, the routes, the OpenAPI file | Making and revoking tokens (Manage > Admin > API tokens), and the email to admins |
-| Checking a token, stamping its last use, the daily `api_token.use` audit row | The database: every table and migration, including `tenant_api_tokens.scopes` |
-| | The try-it reference page in Manage, and the charity-facing guide |
-| Reading partners and directory organisations | Adding and editing them: the rules, the audit rows, the website refresh |
+## How a request travels
 
-This repo never migrates the database and never writes a charity's records. `src/db/schema.ts` names only the tables and columns it reads;
-`tests/api.int.test.ts` selects every one of them against `db/schema.sql`, a snapshot of the main repo's schema, so a
-column the main repo renames fails here when the snapshot is refreshed.
+1. A caller asks `https://api.goodeggs.net/v1/partners` with its token.
+2. This service checks the method, counts the caller's address against its limit, and caps the body's size (`src/app.ts`).
+3. It asks the app's `/api/v1/partners` at `APP_ORIGIN`, naming the hostname the caller used, the token untouched,
+   and the caller's address (`src/upstream.ts`). Nothing else of the caller's request is passed on: no cookies, no
+   other headers.
+4. The app finds the token's charity, checks the token and its scopes, and answers.
+5. This service returns the app's status and JSON, and of its headers only `WWW-Authenticate`, `Retry-After` and `Allow`.
 
-Three files are copies of the main repo's and must stay in step with it: `src/scopes.ts` (the scope list),
-`src/reference.ts` (the endpoint list) and the feature registry in `src/routes/features.ts`.
+Requests go to `APP_ORIGIN` and nowhere else: never to a hostname taken from the request. If the app answers
+anything but JSON (a page, a redirect, nothing), or not within 15 seconds, the caller gets 503 `unavailable`.
 
-## Endpoints
+A charity's own hostname (`https://your-charity.example/api/v1/…`) is served by the app directly and never comes here.
 
-All JSON, `Cache-Control: no-store`. Everything is `GET` except the two changes at the foot of the table. Errors are
-`{ "error": { "code": "…", "message": "…" } }`; a refused change also names the fields at fault in `error.fields`.
+## Types
 
-| Request | Scope | Answer |
-|---|---|---|
-| `/api/v1` | any | The charity's name and the token's scopes: a connection test. |
-| `/api/v1/features` | any | Manage's features and which are switched on. |
-| `/api/v1/people`, `/people/{id}` | people | Contact details; one person also carries their consents. |
-| `/api/v1/volunteers` | people | Volunteer records. |
-| `/api/v1/donations`, `/donations/{id}` | fundraising | Donations, amounts in pence. |
-| `/api/v1/events`, `/events/{id}`, `/events/{id}/attendance` | activities | Calendar events and who came. |
-| `/api/v1/cases`, `/cases/{id}` | casework | Cases: whose, pathway, status, concern, dates. |
-| `/api/v1/partners`, `/partners/{id}` | organisations | Partner organisations and their contact, without notes. |
-| `/api/v1/organisations`, `/organisations/{id}` | organisations | The directory's organisations, without internal notes. |
-| `POST /api/v1/partners`, `PATCH /partners/{id}` | organisations:write | Add or edit a partner. |
-| `POST /api/v1/organisations`, `PATCH /organisations/{id}` | organisations:write | Add or edit a directory organisation. |
-| `/api/v1/openapi.json` | no token | The OpenAPI 3.1 description, for Postman and code generators. |
-| `/docs` | no token | The browsable reference: Scalar's middleware for Hono, drawn from the OpenAPI description. |
+`src/generated/api.d.ts` is generated from the OpenAPI file the app serves, and `src/types.ts` names the useful parts
+(`Partner`, `Person`, `Ok<'/partners'>`, …). Nothing here describes a record by hand. The tests' fixtures are typed
+with them, so an answer the API could not give does not compile. After the API changes:
 
-Lists take `limit` (1 to 200, default 50), `after` (the `next_after` of the page before) and `updated_since`.
-
-`organisations:write` reads too. Nothing is deleted or archived over the API.
-
-### Changes
-
-This service does not make a change itself. A `POST` or `PATCH` passes every gate below, then is sent on
-(`src/forward.ts`) to the platform's own app, which checks the token again, applies the rules Manage's forms apply,
-writes the audit rows and refreshes the website. Its answer comes back as it came. So the rules for a record live in
-one place, and this service needs no right to write a charity's records.
-
-The change goes to `APP_ORIGIN`, the app's own address, with the charity's primary hostname in `X-Forwarded-Host`:
-never to the charity's public hostname, whose DNS the charity controls. With `APP_ORIGIN` unset, or the app unwell,
-a change answers 503 `unavailable` and reading carries on.
-
-## What keeps it safe
-
-Every request passes these in order (`src/app.ts`):
-
-1. **The hostname.** The API hostname, or an active charity's (never the apex): otherwise 404.
-2. **The method.** `GET`, or a change the endpoint list has for that address: anything else is 405 with `Allow`.
-3. **A limit per address:** 120 a minute per charity, before the token is looked at.
-4. **The token,** looked up by its SHA-256 hash inside the charity's own row-level-security scope, so another
-   charity's token is not found. On the API hostname the charity is first read from the token's hash (the one
-   read here that looks across charities, and it returns only which charity holds that hash). It must be unrevoked and unexpired, and its maker still an active admin with 2FA.
-5. **A limit per token:** 300 a minute.
-6. **The billing hold:** nothing is served for a charity whose subscription is unpaid (403 `on_hold`).
-7. **The scope** the route needs (403 `forbidden`), checked before the route reads or sends anything.
-8. **For a change, the body:** JSON, an object, under 32 KB. The app it is sent to checks the fields.
-
-A read then runs in one transaction with `app.tenant_id` set. A change is sent on after that transaction has ended. The database role must be one that row-level
-security applies to (the main app's `spin_app`): never a superuser or a `BYPASSRLS` role.
-
-Left out of every answer: gender, ethnicity, dates of birth, notes of any kind, case summaries, files, DBS details,
-Stripe ids and consent wording. Erased people, and their volunteer records, attendance and cases, are never served.
+```bash
+pnpm types:pull
+```
 
 ## Running it
 
@@ -100,33 +62,23 @@ pnpm install
 ```
 
 ```bash
-pnpm db:up
-```
-
-```bash
 pnpm dev
 ```
 
-It listens on `:8787`. `pnpm db:up` starts this repository's test database (Docker, port 5434): Postgres with the
-tables this service reads and no data. In development an unlisted local hostname counts as `DEFAULT_TENANT`'s.
+It listens on `:8787` and needs `APP_ORIGIN`: a running copy of the platform's app. Without one every request
+answers 503, and the tests are the way to work: they stand in for the app.
 
 | Command | What it does |
 |---|---|
-| `pnpm test` | The gates and the pieces, with the database faked. |
-| `pnpm test:int` | The whole service on the test database: two made-up charities, real row-level security. |
+| `pnpm test` | The front door and the pass-through, with the app faked. |
+| `pnpm test:int` | The whole service over real HTTP, against a stand-in for the app. No database, no Docker. |
 | `pnpm typecheck` | TypeScript. |
 | `pnpm build` then `pnpm start` | The compiled server, as the container runs it. |
-| `pnpm db:reset` | Recreates the test database, after `db/schema.sql` changes. |
-
-### The database snapshot
-
-`db/schema.sql` holds the tables this service reads, as the platform's own repository migrates them, with their
-row-level security, so the tests need nothing else. Never edit it by hand. When the platform's migrations change, a
-maintainer refreshes it from a migrated database with `pnpm schema:pull`, then `pnpm db:reset` and `pnpm test:int`.
+| `pnpm types:pull` | Regenerates the API's types from the live OpenAPI file. |
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md): pull requests to `main`, two checks, a maintainer's review. Security problems go
+See [CONTRIBUTING.md](CONTRIBUTING.md): pull requests to `main`, three checks, a maintainer's review. Security problems go
 through [SECURITY.md](SECURITY.md), never a public issue.
 
 ## Releases
@@ -138,9 +90,10 @@ listing the pull requests merged since the last one, grouped by their labels (`b
 
 ## Production
 
-A Cloud Run service, `good-eggs-api` (europe-west2, project `good-eggs-storage`), next to the main app's `good-eggs`.
-It has `DATABASE_URL` and `EDGE_PROXY_SECRET` from the same secrets as the main app, `APP_ENV=production` and
-`API_HOST=api.goodeggs.net`. For changes it also needs `APP_ORIGIN`, the main app's Cloud Run address (no path). The main repo's edge Worker (`cloudflare/worker.js`) sends `api.goodeggs.net` to it.
+A Cloud Run service, `good-eggs-api` (europe-west2, project `good-eggs-storage`), next to the platform's app. It has
+`APP_ENV=production`, `APP_ORIGIN` (the app's Cloud Run address, no path), and the same values the app has for
+`EDGE_PROXY_SECRET` and the Upstash rate-limit store. It has no database address and no database secret. The
+platform's edge Worker sends `api.goodeggs.net` to it, and the app knows that hostname from its own `API_HOST`.
 
 A merge to `main` deploys it (`.github/workflows/ci.yml`): Cloud Build builds the image, Cloud Run rolls it out, and
 the job checks the new revision answers. The job runs as `good-eggs-api-deploy`, an account that can build this image
@@ -155,9 +108,8 @@ gcloud builds submit --project good-eggs-storage --region europe-west2 --config 
 gcloud run deploy good-eggs-api --project good-eggs-storage --region europe-west2 --image europe-west2-docker.pkg.dev/good-eggs-storage/good-eggs/api:$(git rev-parse --short HEAD)
 ```
 
-The main app still serves `/api/v1` on each charity's own hostname from its own copy of the routes. Both read the same
-tokens. A change to the database that this service reads must reach production (the main repo's deploy) before the
-service that needs it.
+A change to the API itself (a new endpoint, a new field) is made in the platform's app and needs nothing here but
+`pnpm types:pull`.
 
 ## Licence
 

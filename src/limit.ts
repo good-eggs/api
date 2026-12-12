@@ -1,17 +1,12 @@
-// Rate limits, counted in the same Upstash keys as the main app's /api/v1 (prefix and key shape are identical), so the
-// two share one budget while both serve the API. Mirrors src/lib/forms/rateLimit.ts in the main repo.
 import crypto from 'node:crypto'
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
 
 export type Limiter = { limit(key: string): Promise<{ success: boolean }> }
 export type LimitOptions = { prefix: string; max: number; windowMs: number }
-/** Every request, with a token or not: 120 a minute per address per charity (a guesser is slowed before any lookup). */
-export const API_IP_LIMIT: LimitOptions = { prefix: 'api-v1-ip', max: 120, windowMs: 60_000 }
-/** One token, wherever it is used from: 300 a minute. */
-export const API_TOKEN_LIMIT: LimitOptions = { prefix: 'api-v1-token', max: 300, windowMs: 60_000 }
-
-export const tenantKey = (tenantId: string, client: string): string => `${tenantId}:${client}`
+/** Every request, with a token or not: 240 a minute per address, across every charity. Above the app's own 120 a
+ * minute per address per charity, so the app's limit is the one a caller normally meets. */
+export const EDGE_IP_LIMIT: LimitOptions = { prefix: 'api-edge-ip', max: 240, windowMs: 60_000 }
 
 /** Per-process sliding window: development and tests, and production only when Upstash is not configured (warned). */
 export function memoryLimiter(max: number, windowMs: number, now: () => number = Date.now): Limiter {

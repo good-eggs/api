@@ -1,4 +1,4 @@
-# The API as one container (Cloud Run). It runs no migrations: the main repo owns the database.
+# The API's front door as one container (Cloud Run). It holds no database access: the platform's app answers.
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@9.15.9 --activate

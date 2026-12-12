@@ -20,6 +20,6 @@ working days. Please give us time to fix it before you write about it.
 
 ## Please do not
 
-- Test against `api.goodeggs.net` with data that is not yours, or with load. `pnpm db:up` gives you the whole service
-  locally with made-up charities.
+- Test against `api.goodeggs.net` with data that is not yours, or with load. `pnpm test:int` runs the whole service
+  locally against a stand-in for the platform's app.
 - Send real personal data in a report.
