@@ -124,7 +124,8 @@ pnpm typecheck && pnpm test && pnpm build && pnpm test:pack
 | `pnpm types:pull` | Regenerates `src/generated/api.ts` from the live API's description. |
 
 `src/generated/api.ts` is never edited by hand. After the API changes, run `pnpm types:pull`, add any new method to
-`src/index.ts`, and raise the version in `package.json`. A maintainer publishes from **Actions > Publish client**.
+`src/index.ts`. Merging the pull request releases it: the version comes from the pull request's title (`feat`,
+`fix`, `feat!`), not from `package.json`, whose `version` is only the last one set by hand.
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence

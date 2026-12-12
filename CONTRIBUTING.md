@@ -29,8 +29,11 @@ Clearer errors, retries after a 429, examples, better docs. The whole client is 
   title, and a check refuses any other shape. Commits inside the pull request can be named anything.
 - Label the pull request `enhancement`, `bug`, `breaking` or `dependencies`.
 - Outside the organisation you work from a fork, and a maintainer approves the first run of the checks.
-- A maintainer publishes a new version to npm from **Actions > Publish client**. There is no npm token in this
-  repository: npm trusts that one workflow on `main`. The same run adds the GitHub release for that version.
+- Merging releases it. Nobody raises a version or publishes by hand: the title you gave the pull request decides.
+  `feat` raises the minor version, `fix` and `perf` the patch, and a `!` after the type (`feat!: …`) or a
+  `BREAKING CHANGE:` line in the description the major (the minor while the package is 0.x). Any other type
+  releases nothing. The new version is on npm, with a GitHub release, a few minutes after the merge. There is no
+  npm token in this repository: npm trusts that one workflow on `main`.
 
 ## What will be turned down
 

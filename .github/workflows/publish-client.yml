@@ -1,12 +1,19 @@
 name: Publish client
 
-# Publishes this package to npm as the version in package.json. Run by hand by a maintainer, from main:
-# Actions > Publish client > Run workflow. It does nothing when that version is already on npm. It then adds the
-# matching GitHub release (v<version>, notes written by GitHub), unless that release is already there.
+# Releases this package by itself. Every merge to main is read as a conventional commit (the pull request's title):
+# `feat` raises the minor version, `fix` and `perf` the patch, a `!` or `BREAKING CHANGE:` the major (the minor
+# while the package is 0.x). Anything else (docs, ci, chore, test, refactor) releases nothing. When there is
+# something to release it is published to npm and given a GitHub release, v<version>, with notes written by GitHub.
+# The version is worked out from the newest v* tag (scripts/next-version.ts), not from package.json.
 #
 # There is no npm token in this repository. npm trusts this workflow itself (a "trusted publisher", set on the
 # package at npmjs.com by a maintainer), and proves who is publishing with GitHub's own identity token.
+#
+# It can also be run by hand (Actions > Publish client > Run workflow), which does the same and is safe to repeat:
+# a version already on npm, or a release already there, is left alone.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -22,19 +29,41 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
-        with: { persist-credentials: false }
+        with: { persist-credentials: false, fetch-depth: 0 }
       - uses: pnpm/action-setup@v6
         with: { version: 9.15.9 }
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: pnpm, registry-url: 'https://registry.npmjs.org' }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
-      - run: pnpm test:pack
+      - name: Work out the next version
+        id: version
+        run: |
+          version=$(node scripts/next-version.ts)
+          if [ -z "$version" ]; then
+            echo "Nothing since $(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*') calls for a release."
+            exit 0
+          fi
+          echo "Next version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - if: steps.version.outputs.version != ''
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+      - if: steps.version.outputs.version != ''
+        run: pnpm install --frozen-lockfile
+      - if: steps.version.outputs.version != ''
+        run: pnpm typecheck
+      - if: steps.version.outputs.version != ''
+        run: pnpm test
+      - if: steps.version.outputs.version != ''
+        run: pnpm build
+      - if: steps.version.outputs.version != ''
+        run: pnpm test:pack
       - name: Publish, unless this version is already there
+        if: steps.version.outputs.version != ''
         run: |
           name=$(node -p "require('./package.json').name")
           version=$(node -p "require('./package.json').version")
@@ -48,21 +77,20 @@ jobs:
 
   release:
     needs: publish
+    if: needs.publish.outputs.version != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     # Apart from the publish job on purpose: the job that can publish to npm cannot write to this repository.
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
       - name: Add the GitHub release, unless it is already there
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.publish.outputs.version }}
         run: |
-          tag="v$(jq -r .version package.json)"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $tag is already there: nothing to do."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG is already there: nothing to do."
             exit 0
           fi
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$tag" --generate-notes
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
