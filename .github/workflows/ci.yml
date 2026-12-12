@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
 
-# Nothing here needs more than to read the code. The deploy job asks for its one extra permission itself.
+# Nothing here needs more than to read the code. Publishing to npm is its own workflow, run by hand.
 permissions:
   contents: read
 
@@ -27,9 +27,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - name: The container image builds
-        run: docker build -t good-eggs-api:ci .
 
+  # What someone gets from `npm install`: the packed package, installed into an empty project, compiled and run.
   integration:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -41,50 +40,5 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      # The service over real HTTP, against a stand-in for the platform's app. No database: this service has none.
-      - run: pnpm test:int
-
-  # Production. Only a push to main gets here, and Google Cloud accepts this repository's identity only from main
-  # (the workload identity provider "good-eggs-api" is conditioned on the repository and the ref), so a workflow edited on
-  # another branch or in a pull request cannot deploy. A GitHub-hosted runner: a fresh machine for every job.
-  deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [checks, integration]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    concurrency: { group: deploy-production, cancel-in-progress: false }
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      CLOUDSDK_CORE_PROJECT: good-eggs-storage
-      REGION: europe-west2
-      IMAGE: europe-west2-docker.pkg.dev/good-eggs-storage/good-eggs/api
-      SERVICE: good-eggs-api
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: google-github-actions/auth@v3
-        with:
-          workload_identity_provider: projects/946070222979/locations/global/workloadIdentityPools/github/providers/good-eggs-api
-          service_account: good-eggs-api-deploy@good-eggs-storage.iam.gserviceaccount.com
-      - uses: google-github-actions/setup-gcloud@v3
-      - name: Build the image (Cloud Build)
-        run: |
-          tag="${GITHUB_SHA::7}"
-          id=$(gcloud builds submit --region "$REGION" --config cloudbuild.yaml --async --format='value(id)' \
-            --gcs-source-staging-dir gs://good-eggs-api-build/source --substitutions "SHORT_SHA=$tag")
-          echo "Cloud Build $id"
-          while :; do
-            status=$(gcloud builds describe "$id" --region "$REGION" --format='value(status)')
-            case "$status" in QUEUED|WORKING) sleep 10 ;; SUCCESS) break ;; *) echo "build $status"; exit 1 ;; esac
-          done
-          echo "TAG=$tag" >> "$GITHUB_ENV"
-      - name: Roll out
-        run: gcloud run deploy "$SERVICE" --region "$REGION" --image "$IMAGE:$TAG" --quiet
-      - name: The new revision answers
-        run: |
-          url=$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')
-          test "$(curl -s -o /dev/null -w '%{http_code}' "$url/health")" = 200
-          # No token: the API must refuse, in its own JSON, on the public hostname's rules.
-          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Host: api.goodeggs.net' "$url/v1")" = 401
+      - run: pnpm build
+      - run: pnpm test:pack

@@ -1,8 +1,7 @@
 {
   "compilerOptions": {
-    "target": "ES2023", "module": "NodeNext", "moduleResolution": "NodeNext", "lib": ["ES2023"], "types": ["node"],
-    "strict": true, "noUncheckedIndexedAccess": false, "skipLibCheck": true, "esModuleInterop": true,
-    "outDir": "dist", "rootDir": ".", "noEmit": true
+    "target": "ES2022", "module": "NodeNext", "moduleResolution": "NodeNext", "lib": ["ES2022", "DOM", "DOM.Iterable", "DOM.AsyncIterable"], "types": ["node"],
+    "strict": true, "skipLibCheck": true, "noEmit": true
   },
   "include": ["src", "tests", "*.ts"]
 }
