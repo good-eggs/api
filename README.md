@@ -105,14 +105,15 @@ maintainer refreshes it from a migrated database with `pnpm schema:pull`, then `
 
 ## Contributing
 
-- Work on a branch and open a pull request to `main`. Nobody pushes to `main` directly.
-- Every pull request runs `checks` (types, unit tests, build, the container image) and `integration` (the service on
-  Postgres). Both must pass, and a maintainer reviews it (`.github/CODEOWNERS`).
-- A merge to `main` deploys to production once the same two jobs pass again. There is no other way to deploy, and no
-  secret in this repository: the deploy job proves who it is to Google Cloud with GitHub's own identity token, which
-  Google accepts only from `main` of this repository.
-- This API is read only and leaves out notes, summaries, files and special category data on purpose (see "What keeps
-  it safe"). A change that adds a field or an endpoint says in the pull request why it is safe to serve.
+See [CONTRIBUTING.md](CONTRIBUTING.md): pull requests to `main`, two checks, a maintainer's review. Security problems go
+through [SECURITY.md](SECURITY.md), never a public issue.
+
+## Releases
+
+Merging to `main` deploys. A release names what is live: a maintainer runs **Actions > Release > Run workflow**, which
+tags `main`'s newest deployed commit `vYYYY.MM.N` (N counts that month's releases from 1) and publishes a GitHub release
+listing the pull requests merged since the last one, grouped by their labels (`breaking`, `enhancement`, `bug`,
+`dependencies`). `GET /health` names the commit that is running, so a release can be checked against production.
 
 ## Production
 

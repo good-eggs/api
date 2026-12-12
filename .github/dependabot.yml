@@ -1,0 +1,30 @@
+# Weekly pull requests for newer dependencies, grouped so there is one to review and not twenty. Security fixes come
+# on their own, as soon as they are known.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    groups:
+      production:
+        dependency-type: production
+        update-types: [minor, patch]
+      development:
+        dependency-type: development
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    labels: [dependencies]
+    groups:
+      actions: { patterns: ['*'] }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    labels: [dependencies]
+    ignore:
+      # The runtime stays on Node 22 until it is changed on purpose, with package.json and CI.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
