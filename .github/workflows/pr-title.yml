@@ -1,0 +1,29 @@
+name: Pull request title
+
+# A pull request is squashed into one commit on main, named by its title. So the title is the commit message, and it
+# follows Conventional Commits (https://www.conventionalcommits.org): `type: summary` or `type(scope): summary`,
+# with `!` before the colon for a breaking change. Runs again when the title is edited.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: The title is a conventional commit
+        env:
+          # Read from the environment, never pasted into the script: a title is whatever its author typed.
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|chore|refactor|perf|test|ci|build|revert)(\([a-z0-9][a-z0-9./-]*\))?!?: [^ ].*[^ .]$'
+          if printf '%s' "$TITLE" | grep -Eq "$pattern"; then
+            echo "OK: $TITLE"
+          else
+            echo "::error::The title must be a conventional commit, like \"feat: add volunteers\" or \"fix(tokens): refuse an expired token\"."
+            echo "Types: feat, fix, docs, chore, refactor, perf, test, ci, build, revert. No full stop at the end."
+            echo "Got: $TITLE"
+            exit 1
+          fi
