@@ -2,13 +2,16 @@
 //   - on the shared API hostname (API_HOST, api.goodeggs.net) under /v1: the charity is the token's own;
 //   - on a charity's own hostname under /api/v1: the charity is the hostname's, and the token must be that charity's.
 // Every request passes the same gates, in this order: the hostname (the API host, or an active charity's, never the
-// apex), GET only, a rate limit per address, the token (verified in its charity's own scope), a rate limit per token,
-// the billing hold, then the scope the route needs. The route runs in one transaction scoped to that charity.
+// apex), a method the address takes, a rate limit per address, the token (verified in its charity's own scope), a rate
+// limit per token, the billing hold, then the scope the route needs. A read runs in one transaction scoped to that
+// charity. A change (POST, PATCH on partners and organisations) is not made here: once the gates have passed and that
+// transaction has ended, it is sent on to the platform's own app (src/forward.ts).
 import { Scalar } from '@scalar/hono-api-reference'
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import { isOnHold } from './billing.js'
 import { withTenant, type DbOrTx } from './db/client.js'
 import { ApiError, notFound } from './errors.js'
+import { changeBody, forwardChange, type Change, type Forwarded } from './forward.js'
 import { API_IP_LIMIT, API_TOKEN_LIMIT, clientIp, getLimiter, tenantKey, type Limiter } from './limit.js'
 import { pageParams, positiveInt } from './params.js'
 import { API_ENDPOINTS, openApiDocument } from './reference.js'
@@ -16,8 +19,9 @@ import { getCase, listCases } from './routes/cases.js'
 import { getDonation, listDonations } from './routes/donations.js'
 import { getEvent, listAttendance, listEvents } from './routes/events.js'
 import { listFeatures } from './routes/features.js'
+import { getOrganisation, getPartner, listOrganisations, listPartners } from './routes/organisations.js'
 import { getPerson, listPeople, listVolunteers } from './routes/people.js'
-import type { ApiScope } from './scopes.js'
+import { hasScope, type ApiScope } from './scopes.js'
 import { apiHost, originFor, PLATFORM_TENANT_ID, requestHost, tenantForHeaders, type HostTenant } from './tenant.js'
 import { bearerOf, tenantOfToken, verifyApiToken, type ApiTokenHolder } from './tokens.js'
 
@@ -33,6 +37,8 @@ export type ApiDeps = {
   verify: (db: DbOrTx, tenantId: string, raw: string | null) => Promise<ApiTokenHolder | null>
   onHold: (tenantId: string) => Promise<boolean>
   origin: (host: string) => string
+  /** Sends a change that passed the gates to the platform's app, and returns its answer. */
+  forward: (tenantId: string, change: Change) => Promise<Forwarded>
   log: (msg: string, err: unknown) => void
 }
 const defaultDeps: ApiDeps = {
@@ -45,6 +51,7 @@ const defaultDeps: ApiDeps = {
   verify: verifyApiToken,
   onHold: isOnHold,
   origin: (host) => originFor(host),
+  forward: forwardChange,
   // Never the request or the token: only the error's name.
   log: (msg, err) => console.error(`${msg}: ${(err as { name?: string } | null)?.name ?? 'Error'}`),
 }
@@ -63,8 +70,18 @@ const SHARED = 'api'
 const TOO_MANY = new ApiError(429, 'rate_limited', 'Too many requests. Try again in a minute.', { 'retry-after': '60' })
 const isApiError = (e: unknown): e is ApiError => typeof e === 'object' && e !== null && (e as { name?: unknown }).name === 'ApiError'
 
-/** The scope each path needs, from the one list the OpenAPI file is drawn from (`{id}` becomes Hono's `:id`). */
-const SCOPE_OF = new Map(API_ENDPOINTS.map((e) => [e.path.replace(/\{(\w+)\}/g, ':$1'), e.scope]))
+type Method = 'GET' | 'POST' | 'PATCH'
+const honoPath = (path: string): string => path.replace(/\{(\w+)\}/g, ':$1')
+/** The scope each request needs, from the one list the OpenAPI file is drawn from (`{id}` becomes Hono's `:id`). */
+const SCOPE_OF = new Map(API_ENDPOINTS.map((e) => [`${e.method ?? 'GET'} ${honoPath(e.path)}`, e.scope]))
+/** The methods each address takes, and a pattern to know the address by. Any address not in the list takes GET alone. */
+const ADDRESSES = [...new Set(API_ENDPOINTS.map((e) => e.path))].map((path) => ({
+  is: new RegExp(`^${path.replace(/\{\w+\}/g, '[^/]+')}$`),
+  methods: API_ENDPOINTS.filter((e) => e.path === path).map((e): Method => e.method ?? 'GET'),
+}))
+const methodsAt = (path: string): Method[] => ADDRESSES.find((a) => a.is.test(path))?.methods ?? ['GET']
+/** A request's path under the API's base (/v1 or /api/v1), without a trailing slash. */
+const under = (pathname: string): string => pathname.replace(/^\/(api\/)?v1/, '').replace(/\/$/, '')
 
 export function createApp(over: Partial<ApiDeps> = {}) {
   const deps = { ...defaultDeps, ...over }
@@ -88,7 +105,10 @@ export function createApp(over: Partial<ApiDeps> = {}) {
       // On a charity's hostname: the apex has no charity data, and a suspended site answers nothing.
       if (!tenant || tenant.tenantId === PLATFORM_TENANT_ID || tenant.status !== 'active') throw new ApiError(404, 'not_found', 'Not found.')
     }
-    if (c.req.method !== 'GET') throw new ApiError(405, 'method_not_allowed', 'This API is read only: use GET.', { allow: 'GET' })
+    const allow = methodsAt(under(new URL(c.req.url).pathname))
+    if (!allow.includes(c.req.method as Method)) {
+      throw new ApiError(405, 'method_not_allowed', allow.length === 1 ? 'This address is read only: use GET.' : `This address takes ${allow.join(', ').replace(/, ([^,]+)$/, ' or $1')}.`, { allow: allow.join(', ') })
+    }
     if (!(await deps.ipLimiter().limit(tenantKey(tenant?.tenantId ?? SHARED, clientIp(c.req.raw.headers)))).success) throw TOO_MANY
     c.set('host', tenant?.host ?? shared!)
     c.set('tenant', tenant)
@@ -115,6 +135,7 @@ export function createApp(over: Partial<ApiDeps> = {}) {
       c.set('tenant', tenant)
     }
     const { tenantId } = tenant
+    const change = c.req.method !== 'GET'
     // A refusal is returned, not thrown, from inside the transaction: the token's last-used stamp and the day's audit
     // row are kept even when the request is then refused (as the main app's /api/v1 does).
     const refusal = await deps.withTenant(tenantId, async (db): Promise<ApiError | null> => {
@@ -123,22 +144,41 @@ export function createApp(over: Partial<ApiDeps> = {}) {
       if (!(await deps.tokenLimiter().limit(tenantKey(tenantId, `token:${holder.tokenId}`))).success) return TOO_MANY
       // Billing hold: nothing is served for a charity that has not paid, as in Manage.
       if (await deps.onHold(tenantId)) return new ApiError(403, 'on_hold', 'This charity’s subscription is unpaid. An admin can pay from Billing in Manage.')
-      c.set('db', db)
       c.set('holder', holder)
+      // A change runs after this transaction has ended: the app it is sent to checks the token again, and would wait
+      // for ever on the token's row while this transaction still held it.
+      if (change) return null
+      c.set('db', db)
       await next()
       return null
     })
     if (refusal) throw refusal
+    if (change) await next()
   }
   app.use('*', auth)
 
   /** Gate 7: the route's scope, read from the endpoint list and checked before the route looks at anything. */
+  const scopeOf = (method: Method, path: string): ApiScope | null => {
+    if (!SCOPE_OF.has(`${method} ${path}`)) throw new Error(`route ${method} ${path} is not in the endpoint list (src/reference.ts)`)
+    return SCOPE_OF.get(`${method} ${path}`)!
+  }
   const get = (path: string, handler: (c: Ctx) => Promise<unknown>) => {
-    if (!SCOPE_OF.has(path)) throw new Error(`route ${path} is not in the endpoint list (src/reference.ts)`)
-    const scope: ApiScope | null = SCOPE_OF.get(path)!
+    const scope = scopeOf('GET', path)
     app.get(path || '/', async (c) => {
-      if (scope && !c.var.holder.scopes.includes(scope)) throw new ApiError(403, 'forbidden', 'This token may not read that. An admin can make one that can, in Manage under API tokens.')
+      if (scope && !hasScope(c.var.holder.scopes, scope)) throw new ApiError(403, 'forbidden', 'This token may not read that. An admin can make one that can, in Manage under API tokens.')
       return c.json(await handler(c) as object)
+    })
+  }
+  /** A change: the scope, then the body's shape, then on to the platform's app, whose answer is given back as it came. */
+  const change = (method: 'POST' | 'PATCH', path: string) => {
+    const scope = scopeOf(method, path)
+    app.on(method, path, async (c) => {
+      if (scope && !hasScope(c.var.holder.scopes, scope)) throw new ApiError(403, 'forbidden', 'This token may not add or edit organisations. An admin can make one that can, in Manage under API tokens.')
+      const url = new URL(c.req.url)
+      const answer = await deps.forward(c.var.tenant!.tenantId, {
+        method, path: `${under(url.pathname)}${url.search}`, token: bearerOf(c.req.raw.headers)!, body: await changeBody(c.req.raw), clientIp: clientIp(c.req.raw.headers),
+      })
+      return c.json(answer.body as object, answer.status as 200)
     })
   }
   const page = (c: Ctx) => pageParams(new URL(c.req.url).searchParams)
@@ -168,10 +208,18 @@ export function createApp(over: Partial<ApiDeps> = {}) {
   })
   get('/cases', (c) => listCases(c.var.db, tid(c), page(c)))
   get('/cases/:id', (c) => one(c, 'case', (id) => getCase(c.var.db, tid(c), id)))
+  get('/partners', (c) => listPartners(c.var.db, tid(c), page(c)))
+  get('/partners/:id', (c) => one(c, 'partner', (id) => getPartner(c.var.db, tid(c), id)))
+  get('/organisations', (c) => listOrganisations(c.var.db, tid(c), page(c)))
+  get('/organisations/:id', (c) => one(c, 'organisation', (id) => getOrganisation(c.var.db, tid(c), id)))
+  change('POST', '/partners')
+  change('PATCH', '/partners/:id')
+  change('POST', '/organisations')
+  change('PATCH', '/organisations/:id')
 
   // Every endpoint in the list has a route: a mismatch stops the server starting, not a request failing.
-  const served = new Set(app.routes.filter((r) => r.method === 'GET').map((r) => r.path.replace(/\/$/, '')))
-  for (const p of SCOPE_OF.keys()) if (!served.has(p)) throw new Error(`endpoint ${p || '/'} has no route (src/app.ts)`)
+  const served = new Set(app.routes.map((r) => `${r.method} ${r.path.replace(/\/$/, '')}`))
+  for (const p of SCOPE_OF.keys()) if (!served.has(p)) throw new Error(`endpoint ${p} has no route (src/app.ts)`)
   // /v1 is the API hostname's address; /api/v1 is the one a charity's own hostname has always had. Both answer the same.
   root.route('/v1', app)
   root.route('/api/v1', app)

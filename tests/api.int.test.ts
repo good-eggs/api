@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '../src/app.js'
 import { closeDb, getDb, withTenant } from '../src/db/client.js'
 import * as schema from '../src/db/schema.js'
+import { hostOfTenant, type Change } from '../src/forward.js'
 import { hashToken } from '../src/tokens.js'
 
 // The whole service against a real Postgres that the main repo migrated (see vitest.int.config.ts), connected as the
@@ -16,12 +17,17 @@ const HOST_A = `${A}.int.test`
 const HOST_B = `${B}.int.test`
 // New tokens every run: the database may still hold an earlier run's charities.
 const token = () => `ge_api_${randomBytes(32).toString('base64url')}`
-const T = { people: token(), money: token(), all: token(), revoked: token(), expired: token(), noTwoFactor: token(), other: token() }
-let ann: number, cat: number, eventId: number, caseId: number, giftId: number
+const T = { people: token(), money: token(), all: token(), revoked: token(), expired: token(), noTwoFactor: token(), other: token(), orgs: token(), orgsWrite: token() }
+let ann: number, cat: number, eventId: number, caseId: number, giftId: number, partnerId: number, orgId: number, otherPartnerId: number
 
 const pass = { limit: async () => ({ success: true }) }
 const API_HOST = 'api.int.test'
-const app = createApp({ ipLimiter: () => pass, tokenLimiter: () => pass, apiHost: () => API_HOST })
+/** Changes the service sent on. The platform's app is not here: its side is tested in the main repository. */
+const sent: { tenantId: string; change: Change }[] = []
+const app = createApp({
+  ipLimiter: () => pass, tokenLimiter: () => pass, apiHost: () => API_HOST,
+  forward: async (tenantId, change) => { sent.push({ tenantId, change }); return { status: 201, body: { data: { id: 1 } } } },
+})
 const call = async (host: string, path: string, bearer?: string) => {
   const res = await app.request(new Request(`https://${host}/api/v1${path}`, { headers: { 'x-forwarded-host': host, ...(bearer && { authorization: `Bearer ${bearer}` }) } }))
   return { status: res.status, body: (await res.json()) as { data?: any; next_after?: number | null; error?: { code: string } } }
@@ -47,7 +53,17 @@ beforeAll(async () => {
     await tok(A, `u-${A}`, T.revoked, ['people'], { revoked: true })
     await tok(A, `u-${A}`, T.expired, ['people'], { expires: '2020-01-01' })
     await tok(A, `u2-${A}`, T.noTwoFactor, ['people'])
-    await tok(B, `u-${B}`, T.other, ['people', 'fundraising', 'activities', 'casework'])
+    await tok(B, `u-${B}`, T.other, ['people', 'fundraising', 'activities', 'casework', 'organisations:write'])
+    await tok(A, `u-${A}`, T.orgs, ['organisations'])
+    await tok(A, `u-${A}`, T.orgsWrite, ['organisations:write'])
+    await tx.execute(sql`insert into app.tenant_domains (hostname, tenant_id, kind, is_primary) values (${`aaa-${HOST_A}`}, ${A}, 'custom', false)`)
+    orgId = (await one<{ id: number }>(sql`insert into app.directory_organisations (tenant_id, name, website, description, locality, show_on_website, crm_relationships, crm_internal_notes)
+      values (${A}, 'Riverside Food Bank', 'https://riverside.example', 'Food parcels', 'local', false, '{foodbank}', 'Ask for Sam, not the manager') returning id`)).id
+    await tx.execute(sql`insert into app.directory_organisations (tenant_id, name) values (${B}, 'Beta Housing')`)
+    partnerId = (await one<{ id: number }>(sql`insert into app.partners (tenant_id, name, contact_name, email, notes, directory_organisation_payload_id)
+      values (${A}, 'Riverside Food Bank', 'Sam Lee', 'sam@riverside.example', 'Owes us a van', ${orgId}) returning id`)).id
+    await tx.execute(sql`insert into app.partners (tenant_id, name, archived_at) values (${A}, 'Old Mill Trust', now())`)
+    otherPartnerId = (await one<{ id: number }>(sql`insert into app.partners (tenant_id, name) values (${B}, 'Beta Advice') returning id`)).id
     const person = async (tenant: string, first: string, erased = false) => (await one<{ id: number }>(sql`
       insert into app.people (tenant_id, first_name, last_name, full_name, email, gender, date_of_birth, erased_at)
       values (${tenant}, ${first}, 'Example', ${`${first} Example`}, ${`${first.toLowerCase()}@int.test`}, 'female', '1980-01-01', ${erased ? sql`now()` : null}) returning id`)).id
@@ -185,6 +201,51 @@ describe('the records', () => {
     expect(list.body.data).toEqual([{ id: caseId, person_id: ann, pathway: 'Housing', status: 'open', concern: 'high', start_date: '2026-11-01', end_date: null, created_at: expect.any(String), updated_at: expect.any(String) }])
     expect(JSON.stringify(list.body)).not.toContain('Eviction')
     expect((await call(HOST_A, `/cases/${caseId + 1}`, T.all)).status).toBe(404)
+  })
+  it('lists and reads partners without notes, archived ones marked, this charity’s only', async () => {
+    const list = await call(HOST_A, '/partners', T.orgs)
+    expect(list.status).toBe(200)
+    expect(list.body.data).toEqual([
+      { id: partnerId, name: 'Riverside Food Bank', contact_name: 'Sam Lee', email: 'sam@riverside.example', phone: null, website: null, address: null, organisation_id: orgId, incorporated: false,
+        email_source: null, archived: false, created_at: expect.any(String), updated_at: expect.any(String) },
+      expect.objectContaining({ name: 'Old Mill Trust', archived: true }),
+    ])
+    expect(JSON.stringify(list.body)).not.toContain('van')
+    expect((await call(HOST_A, `/partners/${partnerId}`, T.orgs)).body.data.name).toBe('Riverside Food Bank')
+    expect((await call(HOST_A, `/partners/${otherPartnerId}`, T.orgs)).status).toBe(404)
+    expect((await call(HOST_B, '/partners', T.other)).body.data.map((p: { name: string }) => p.name)).toEqual(['Beta Advice'])
+  })
+  it('lists and reads directory organisations without internal notes, this charity’s only', async () => {
+    const list = await call(HOST_A, '/organisations', T.orgsWrite) // adding and editing reads too
+    expect(list.body.data).toEqual([{ id: orgId, name: 'Riverside Food Bank', website: 'https://riverside.example', description: 'Food parcels', locality: 'local', show_on_website: false,
+      list_in_directory: false, relationships: ['foodbank'], created_at: expect.any(String), updated_at: expect.any(String) }])
+    expect(JSON.stringify(list.body)).not.toContain('Sam')
+    expect((await call(HOST_A, `/organisations/${orgId}`, T.orgs)).status).toBe(200)
+    expect((await call(HOST_A, `/organisations/${orgId + 1}`, T.orgs)).status).toBe(404)
+  })
+  it('opens partners and organisations to the Organisations scopes alone, and nothing else to them', async () => {
+    for (const path of ['/partners', `/partners/${partnerId}`, '/organisations', `/organisations/${orgId}`]) expect((await call(HOST_A, path, T.all)).status, path).toBe(403)
+    for (const path of ['/people', '/donations', '/events', '/cases']) expect((await call(HOST_A, path, T.orgsWrite)).status, path).toBe(403)
+  })
+  it('sends a change on for the token’s own charity only once the token is good and may change organisations', async () => {
+    const post = (host: string, path: string, bearer: string, method = 'POST') => app.request(new Request(`https://${host}/${host === API_HOST ? 'v1' : 'api/v1'}${path}`, {
+      method, headers: { 'x-forwarded-host': host, authorization: `Bearer ${bearer}`, 'content-type': 'application/json' }, body: '{"name":"New Partner"}',
+    }))
+    for (const bearer of [T.orgs, T.all, T.revoked, T.expired, T.noTwoFactor]) expect((await post(HOST_A, '/partners', bearer)).status).toBeGreaterThanOrEqual(401)
+    expect((await post(HOST_B, '/partners', T.orgsWrite)).status).toBe(401) // another charity's hostname
+    expect(sent).toEqual([])
+    expect((await post(HOST_A, '/partners', T.orgsWrite)).status).toBe(201)
+    expect((await post(API_HOST, `/organisations/${orgId}`, T.other, 'PATCH')).status).toBe(201)
+    expect(sent).toEqual([
+      { tenantId: A, change: { method: 'POST', path: '/partners', token: T.orgsWrite, body: '{"name":"New Partner"}', clientIp: expect.any(String) } },
+      { tenantId: B, change: { method: 'PATCH', path: `/organisations/${orgId}`, token: T.other, body: '{"name":"New Partner"}', clientIp: expect.any(String) } },
+    ])
+    // Nothing is written here: the partners are the ones seeded.
+    expect((await call(HOST_A, '/partners', T.orgs)).body.data).toHaveLength(2)
+  })
+  it('names the charity to the platform’s app by its primary hostname', async () => {
+    expect(await hostOfTenant(A)).toBe(HOST_A) // not aaa-…, which sorts first
+    expect(await hostOfTenant('no-such-charity')).toBeNull()
   })
   it('pages by id', async () => {
     const first = await call(HOST_A, '/cases?limit=1', T.all)

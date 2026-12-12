@@ -11,6 +11,7 @@ import { writeFileSync } from 'node:fs'
 const TABLES = [
   'tenants', 'tenant_domains', 'tenant_billing', 'tenant_settings', 'users', 'tenant_api_tokens', 'audit_log',
   'people', 'person_consents', 'volunteers', 'donations', 'internal_events', 'attendance', 'case_pathways', 'cases',
+  'partners', 'directory_organisations',
 ]
 const url = process.env.SCHEMA_SOURCE_URL ?? 'postgres://spin_app:spin_app@host.docker.internal:5433/good_eggs_test'
 const dump = execFileSync('docker', ['run', '--rm', 'postgres:17', 'pg_dump', url, '--schema-only', '--no-owner', '--no-privileges', '--no-comments',
