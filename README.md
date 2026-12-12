@@ -137,3 +137,7 @@ gcloud run deploy good-eggs-api --project good-eggs-storage --region europe-west
 The main app still serves `/api/v1` on each charity's own hostname from its own copy of the routes. Both read the same
 tokens. A change to the database that this service reads must reach production (the main repo's deploy) before the
 service that needs it.
+
+## Licence
+
+[MIT](LICENSE).
