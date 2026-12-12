@@ -29,6 +29,9 @@ pnpm test && pnpm test:int
 - This service only reads the database, and leaves out notes, summaries, files and special category data on purpose (see "What keeps
   it safe"). A change that adds a field or an endpoint says in the pull request why it is safe to serve.
 - Label the pull request `enhancement`, `bug`, `breaking` or `dependencies`: release notes are grouped by them.
+- Title the pull request as a [conventional commit](https://www.conventionalcommits.org): `feat: add volunteers`,
+  `fix(tokens): refuse an expired token`, `docs: …`, `chore: …`. It is squashed into one commit on `main` under
+  that title, and a check refuses any other shape. Commits inside the pull request can be named anything.
 - Outside the organisation you work from a fork, and a maintainer approves the first run of the checks.
 
 ## What will be turned down

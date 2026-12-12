@@ -7,6 +7,8 @@ updates:
     schedule: { interval: weekly, day: monday }
     open-pull-requests-limit: 5
     labels: [dependencies]
+    # Titles the pull request "chore(deps): …", which the title check needs.
+    commit-message: { prefix: chore, include: scope }
     groups:
       production:
         dependency-type: production
@@ -18,12 +20,16 @@ updates:
     directory: /
     schedule: { interval: weekly, day: monday }
     labels: [dependencies]
+    # Titles the pull request "chore(deps): …", which the title check needs.
+    commit-message: { prefix: chore, include: scope }
     groups:
       actions: { patterns: ['*'] }
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly, day: monday }
     labels: [dependencies]
+    # Titles the pull request "chore(deps): …", which the title check needs.
+    commit-message: { prefix: chore, include: scope }
     ignore:
       # The runtime stays on Node 22 until it is changed on purpose, with package.json and CI.
       - dependency-name: node
