@@ -30,7 +30,7 @@ Clearer errors, retries after a 429, examples, better docs. The whole client is 
 - Label the pull request `enhancement`, `bug`, `breaking` or `dependencies`.
 - Outside the organisation you work from a fork, and a maintainer approves the first run of the checks.
 - A maintainer publishes a new version to npm from **Actions > Publish client**. There is no npm token in this
-  repository: npm trusts that one workflow on `main`.
+  repository: npm trusts that one workflow on `main`. The same run adds the GitHub release for that version.
 
 ## What will be turned down
 
