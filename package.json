@@ -39,16 +39,16 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:pack": "node scripts/pack-check.mjs",
-    "types:pull": "openapi-typescript https://api.goodeggs.net/v1/openapi.json -o src/generated/api.ts",
+    "types:pull": "kiln generate",
     "prepublishOnly": "pnpm build"
   },
   "devDependencies": {
     "@types/node": "^22",
-    "openapi-typescript": "^7.13.0",
+    "kiln-openapi": "0.1.0",
     "typescript": "5.7.3",
     "vitest": "4.1.12"
   }

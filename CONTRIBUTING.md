@@ -37,7 +37,7 @@ Clearer errors, retries after a 429, examples, better docs. The whole client is 
 
 ## What will be turned down
 
-- A change to `src/generated/api.ts` by hand: it is generated from the API's description (`pnpm types:pull`).
+- A change to anything in `src/generated` by hand: it is generated from the API's description (`pnpm types:pull`).
 - A runtime dependency. The client uses `fetch` and nothing else.
 - A new endpoint or field: the API lives in the Good Eggs platform. Ask for it in an issue here.
 - `//` comments in the TypeScript: say why in TSDoc on the export.
