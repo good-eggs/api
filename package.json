@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The Good Eggs charity API (/api/v1): a read-only Hono service over the platform's Postgres.",
+  "description": "The Good Eggs charity API (/api/v1): a Hono service that reads the platform's Postgres.",
   "engines": {
     "node": ">=22"
   },

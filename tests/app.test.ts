@@ -3,6 +3,7 @@ import { createApp, type ApiDeps } from '../src/app.js'
 import { onHold } from '../src/billing.js'
 import { clientIp, memoryLimiter } from '../src/limit.js'
 import { API_ENDPOINTS, API_PAGE_MAX } from '../src/reference.js'
+import { API_BODY_MAX, forwardChange, type Change } from '../src/forward.js'
 import { API_SCOPES, parseScopes, type ApiScope } from '../src/scopes.js'
 import { normaliseHost, resolveTenant } from '../src/tenant.js'
 import { API_TOKEN_SHAPE, bearerOf, type ApiTokenHolder } from '../src/tokens.js'
@@ -33,7 +34,15 @@ describe('the gates', () => {
       expect(await codeOf(res)).toBe('not_found')
     }
   })
-  it('is read only: any other method is 405, before the limiter or the token', async () => {
+  it('takes a change only where the endpoint list has one: 405 with the methods the address takes', async () => {
+    const app = api()
+    for (const [method, path, allow] of [['DELETE', '/partners', 'GET, POST'], ['PATCH', '/partners', 'GET, POST'], ['POST', '/partners/3', 'GET, PATCH'], ['PUT', '/organisations/3', 'GET, PATCH'], ['POST', '/cases', 'GET'], ['POST', '', 'GET']] as const) {
+      const res = await app.request(get(path, GOOD, method))
+      expect(res.status, `${method} ${path}`).toBe(405)
+      expect(res.headers.get('allow')).toBe(allow)
+    }
+  })
+  it('is read only everywhere else: any other method is 405, before the limiter or the token', async () => {
     let touched = false
     const spy = { limit: async () => { touched = true; return { success: true } } }
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
@@ -151,13 +160,21 @@ describe('the shared API hostname', () => {
 
 describe('scopes', () => {
   const scoped = API_ENDPOINTS.filter((e) => e.scope !== null)
-  it.each(scoped.map((e) => [e.path, e.scope!] as const))('%s answers 403 forbidden to a token without %s, before it reads anything or looks at the id', async (path, scope) => {
-    const app = api({ verify: async () => holder(API_SCOPES.filter((s) => s !== scope)) })
+  it.each(scoped.map((e) => [e.method ?? 'GET', e.path, e.scope!] as const))('%s %s answers 403 forbidden to a token without %s, before it reads or sends anything or looks at the id', async (method, path, scope) => {
+    // Everything but the scope, and but the one that implies it (adding and editing organisations reads them too).
+    let sent = false
+    const app = api({ verify: async () => holder(API_SCOPES.filter((s) => s !== scope && s !== `${scope}:write`)), forward: async () => { sent = true; return { status: 200, body: { data: {} } } } })
     for (const id of ['1', 'abc']) {
-      const res = await app.request(get(path.replace('{id}', id)))
+      const res = await app.request(new Request(`https://otter.example/api/v1${path.replace('{id}', id)}`, { method, headers: { authorization: `Bearer ${GOOD}`, 'content-type': 'application/json' }, body: method === 'GET' ? undefined : '{"name":"x"}' }))
       expect(res.status).toBe(403)
       expect(await codeOf(res)).toBe('forbidden')
     }
+    expect(sent).toBe(false)
+  })
+  it('lets a token that may add and edit organisations read them too, and nothing else', async () => {
+    const app = api({ verify: async () => holder(['organisations:write']), withTenant: async (_t, fn) => fn({ select: () => { throw new Error('read') } } as never) })
+    expect((await app.request(get('/partners'))).status).toBe(500) // past the scope, into the (faked, failing) read
+    expect((await app.request(get('/people'))).status).toBe(403)
   })
   it('covers every data endpoint: only the connection test and the feature list need none', () => {
     expect(API_ENDPOINTS.filter((e) => e.scope === null).map((e) => e.path)).toEqual(['', '/features'])
@@ -172,7 +189,7 @@ describe('parameters', () => {
   const all = api({ verify: async () => holder([...API_SCOPES]) })
   const lists = API_ENDPOINTS.filter((e) => e.params.some((p) => p.name === 'limit')).map((e) => e.path.replace('{id}', '1'))
   it.each(['limit=0', `limit=${API_PAGE_MAX + 1}`, 'limit=abc', 'limit=1.5', 'after=0', 'after=-1', 'after=x', 'updated_since=yesterday', 'updated_since=2026-13-45', 'updated_since=1'])('every list refuses ?%s with 400', async (qs) => {
-    expect(lists.length).toBe(6)
+    expect(lists.length).toBe(8)
     for (const path of lists) {
       const res = await all.request(get(`${path}?${qs}`))
       expect(res.status, path).toBe(400)
@@ -184,6 +201,99 @@ describe('parameters', () => {
   })
 })
 
+describe('changes', () => {
+  const writer = (over: Partial<ApiDeps> = {}) => {
+    const sent: { tenantId: string; change: Change }[] = []
+    const app = api({ verify: async (_db, _t, raw) => (raw === GOOD ? holder(['organisations:write']) : null), forward: async (tenantId, change) => { sent.push({ tenantId, change }); return { status: 201, body: { data: { id: 9, name: 'Food Bank' } } } }, ...over })
+    return { app, sent }
+  }
+  const send = (path: string, method: string, body: string | undefined, headers: Record<string, string> = { 'content-type': 'application/json' }, token: string | null = GOOD, base = 'https://otter.example/api/v1') =>
+    new Request(`${base}${path}`, { method, headers: { ...(token && { authorization: `Bearer ${token}` }), 'x-forwarded-for': '203.0.113.9', ...headers }, body })
+
+  it('sends a change that passed the gates on to the platform’s app, and gives its answer back as it came', async () => {
+    const { app, sent } = writer()
+    const res = await app.request(send('/partners', 'POST', '{"name":"Food Bank"}'))
+    expect(res.status).toBe(201)
+    expect(await res.json()).toEqual({ data: { id: 9, name: 'Food Bank' } })
+    expect(res.headers.get('cache-control')).toBe('no-store')
+    expect(sent).toEqual([{ tenantId: 'otter', change: { method: 'POST', path: '/partners', token: GOOD, body: '{"name":"Food Bank"}', clientIp: '203.0.113.9' } }])
+  })
+  it('sends the same path from the shared API hostname, for the token’s own charity', async () => {
+    const { app, sent } = writer({ apiHost: () => 'api.example', hostTenant: async () => null, tokenTenant: async () => ({ tenantId: 'otter', tenantName: 'Otter Trust', status: 'active' }) })
+    const res = await app.request(send('/organisations/4', 'PATCH', '{"locality":"Leeds"}', { 'content-type': 'application/json', host: 'api.example' }, GOOD, 'https://api.example/v1'))
+    expect(res.status).toBe(201)
+    expect(sent[0]).toMatchObject({ tenantId: 'otter', change: { method: 'PATCH', path: '/organisations/4' } })
+  })
+  it('sends it after the charity’s transaction has ended, never inside it', async () => {
+    let open = false
+    let sentWhileOpen: boolean | null = null
+    const { app } = writer({ withTenant: async (_t, fn) => { open = true; try { return await fn(TX) } finally { open = false } }, forward: async () => { sentWhileOpen = open; return { status: 200, body: { data: {} } } } })
+    await app.request(send('/partners/3', 'PATCH', '{"name":"x"}'))
+    expect(sentWhileOpen).toBe(false)
+  })
+  it('sends nothing for no token, a rate limit, a billing hold or a body that is not a small JSON object', async () => {
+    const refused: [Partial<ApiDeps>, Request, number][] = [
+      [{}, send('/partners', 'POST', '{"name":"x"}', undefined, null), 401],
+      [{ tokenLimiter: () => stop }, send('/partners', 'POST', '{"name":"x"}'), 429],
+      [{ onHold: async () => true }, send('/partners', 'POST', '{"name":"x"}'), 403],
+      [{}, send('/partners', 'POST', '{"name":"x"}', { 'content-type': 'text/plain' }), 400],
+      [{}, send('/partners', 'POST', '{name'), 400],
+      [{}, send('/partners', 'POST', '["x"]'), 400],
+      [{}, send('/partners', 'POST', 'null'), 400],
+      [{}, send('/partners', 'POST', JSON.stringify({ name: 'x'.repeat(API_BODY_MAX) })), 400],
+    ]
+    for (const [over, req, status] of refused) {
+      const { app, sent } = writer(over)
+      expect((await app.request(req)).status).toBe(status)
+      expect(sent).toEqual([])
+    }
+  })
+  it('answers 503 with Retry-After when the app cannot be reached, and says reading still works', async () => {
+    const { app } = writer({ forward: (t, c) => forwardChange(t, c, { env: {}, hostOf: async () => 'otter.example' }) })
+    const res = await app.request(send('/partners', 'POST', '{"name":"x"}'))
+    expect(res.status).toBe(503)
+    expect(res.headers.get('retry-after')).toBe('60')
+    expect(await codeOf(res)).toBe('unavailable')
+  })
+})
+
+describe('forwarding a change (src/forward.ts)', () => {
+  const change: Change = { method: 'PATCH', path: '/partners/8', token: GOOD, body: '{"name":"x"}', clientIp: '203.0.113.9' }
+  const answer = (status: number, body: string, type = 'application/json') => async () => new Response(body, { status, headers: { 'content-type': type } })
+  const env = { APP_ORIGIN: 'https://app.internal/', EDGE_PROXY_SECRET: 's3' }
+
+  it('goes to APP_ORIGIN, never the charity’s public hostname, naming the charity’s hostname and the caller’s address', async () => {
+    const calls: { url: string; init: RequestInit }[] = []
+    const res = await forwardChange('otter', change, { env, hostOf: async () => 'otter.example', fetch: (async (url: string, init: RequestInit) => { calls.push({ url, init }); return new Response('{"data":{"id":8}}', { status: 200 }) }) as never })
+    expect(res).toEqual({ status: 200, body: { data: { id: 8 } } })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.url).toBe('https://app.internal/api/v1/partners/8')
+    expect(calls[0]!.init).toMatchObject({ method: 'PATCH', body: '{"name":"x"}', redirect: 'manual' })
+    expect(calls[0]!.init.headers).toEqual({ authorization: `Bearer ${GOOD}`, 'content-type': 'application/json', 'x-forwarded-host': 'otter.example', 'x-edge-client-ip': '203.0.113.9', 'x-edge-secret': 's3' })
+  })
+  it('does not name the caller’s address without the shared secret', async () => {
+    let headers: unknown
+    await forwardChange('otter', change, { env: { APP_ORIGIN: 'https://app.internal' }, hostOf: async () => 'otter.example', fetch: (async (_u: string, init: RequestInit) => { headers = init.headers; return new Response('{"data":{}}') }) as never })
+    expect(headers).toEqual({ authorization: `Bearer ${GOOD}`, 'content-type': 'application/json', 'x-forwarded-host': 'otter.example' })
+  })
+  it('gives back the app’s refusals as they came', async () => {
+    const refusal = { error: { code: 'bad_request', message: 'Check the fields.', fields: { email: 'Enter a valid email address.' } } }
+    expect(await forwardChange('otter', change, { env, hostOf: async () => 'otter.example', fetch: answer(400, JSON.stringify(refusal)) as never })).toEqual({ status: 400, body: refusal })
+  })
+  it('is unavailable, without asking, when APP_ORIGIN is unset or the charity has no hostname', async () => {
+    let asked = false
+    const fetch = (async () => { asked = true; return new Response('{}') }) as never
+    await expect(forwardChange('otter', change, { env: {}, hostOf: async () => 'otter.example', fetch })).rejects.toMatchObject({ status: 503 })
+    await expect(forwardChange('otter', change, { env, hostOf: async () => null, fetch })).rejects.toMatchObject({ status: 503 })
+    expect(asked).toBe(false)
+  })
+  it('is unavailable when the app fails, redirects, times out or answers something that is not the API’s JSON', async () => {
+    const bad = [answer(500, '{"error":{"code":"server_error","message":"x"}}'), answer(502, '<html>'), answer(200, '<html>login</html>', 'text/html'), answer(307, ''), answer(200, '[]'), answer(200, '{"ok":true}'),
+      async () => { throw new Error('ECONNREFUSED') }]
+    for (const fetch of bad) await expect(forwardChange('otter', change, { env, hostOf: async () => 'otter.example', fetch: fetch as never })).rejects.toMatchObject({ status: 503, code: 'unavailable' })
+  })
+})
+
 describe('/api/v1/openapi.json', () => {
   it('describes the charity’s API without a token: every endpoint, the bearer scheme, the charity’s own address', async () => {
     const res = await api().request(get('/openapi.json', null))
@@ -192,8 +302,10 @@ describe('/api/v1/openapi.json', () => {
     expect(doc.openapi).toBe('3.1.0')
     expect(doc.info.title).toBe('Otter Trust API')
     expect(doc.servers).toEqual([{ url: 'https://otter.example/api/v1' }])
-    expect(Object.keys(doc.paths)).toEqual(API_ENDPOINTS.map((e) => e.path || '/'))
+    expect(Object.keys(doc.paths)).toEqual([...new Set(API_ENDPOINTS.map((e) => e.path || '/'))])
     for (const p of Object.values(doc.paths)) expect(Object.keys(p.get.responses)).toEqual(expect.arrayContaining(['200', '401', '403', '429']))
+    expect(Object.keys(doc.paths['/partners']!)).toEqual(['get', 'post'])
+    expect(Object.keys(doc.paths['/organisations/{id}']!)).toEqual(['get', 'patch'])
   })
   it('follows the hostname, method and rate rules', async () => {
     expect((await api({ hostTenant: async () => null }).request(get('/openapi.json', null))).status).toBe(404)
