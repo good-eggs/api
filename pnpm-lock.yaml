@@ -8,12 +8,12 @@ importers:
 
   .:
     devDependencies:
+      '@dan-farr/kiln':
+        specifier: 0.1.1
+        version: 0.1.1(typescript@5.7.3)
       '@types/node':
         specifier: ^22
         version: 22.20.8
-      kiln-openapi:
-        specifier: 0.1.0
-        version: 0.1.0(typescript@5.7.3)
       typescript:
         specifier: 5.7.3
         version: 5.7.3
@@ -22,6 +22,16 @@ importers:
         version: 4.1.12(@types/node@22.20.8)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
 packages:
+
+  '@dan-farr/kiln@0.1.1':
+    resolution: {integrity: sha512-GJnDrmiKJenyZh0u5tNzGZ7Qf2um8h/8NOXRuCYAIK19LU8UCkauDFnE2Rne4K66XxwLbiUzRbQoaI0raWCPag==}
+    engines: {node: '>=22.18'}
+    hasBin: true
+    peerDependencies:
+      typescript: '>=5.0'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -371,16 +381,6 @@ packages:
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
 
-  kiln-openapi@0.1.0:
-    resolution: {integrity: sha512-hYlYsOhvEGKJNPUlpsV5K5ShmXw6CvA5MJKwq68tgjNO4o6NFZb7u1cqkdGjsa4ERtZXKKs/MWK9wUQxV0cN+g==}
-    engines: {node: '>=22.18'}
-    hasBin: true
-    peerDependencies:
-      typescript: '>=5.0'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
     engines: {node: '>= 12.0.0'}
@@ -625,6 +625,12 @@ packages:
 
 snapshots:
 
+  '@dan-farr/kiln@0.1.1(typescript@5.7.3)':
+    dependencies:
+      yaml: 2.9.1
+    optionalDependencies:
+      typescript: 5.7.3
+
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
 
@@ -867,12 +873,6 @@ snapshots:
 
   fsevents@2.3.3:
     optional: true
-
-  kiln-openapi@0.1.0(typescript@5.7.3):
-    dependencies:
-      yaml: 2.9.1
-    optionalDependencies:
-      typescript: 5.7.3
 
   lightningcss-android-arm64@1.33.0:
     optional: true

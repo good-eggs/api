@@ -121,7 +121,7 @@ pnpm typecheck && pnpm test && pnpm build && pnpm test:pack
 | `pnpm test` | Unit tests, with a faked `fetch`. No network, no token. |
 | `pnpm build` | Compiles `src` into `dist`. |
 | `pnpm test:pack` | Packs the package, installs the tarball into an empty project, and compiles and runs an import. |
-| `pnpm types:pull` | Regenerates `src/generated` (the types, and one function for each operation) from the live API's description with [kiln](https://www.npmjs.com/package/kiln-openapi), and prints what changed and what broke. Needs Node 22.18 or later. |
+| `pnpm types:pull` | Regenerates `src/generated` (the types, and one function for each operation) from the live API's description with [kiln](https://www.npmjs.com/package/@dan-farr/kiln), and prints what changed and what broke. Needs Node 22.18 or later. |
 
 Nothing in `src/generated` is edited by hand. After the API changes, run `pnpm types:pull`, add any new method to
 `src/index.ts`. Merging the pull request releases it: the version comes from the pull request's title (`feat`,
