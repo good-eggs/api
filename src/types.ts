@@ -1,5 +1,3 @@
-// The API's types, for code that calls it or tests against it. Generated, never written by hand: src/generated/api.d.ts
-// comes from the OpenAPI file the platform's app serves (`pnpm types:pull`), so it says what the app says.
 import type { components, paths } from './generated/api.js'
 
 export type { components, paths }

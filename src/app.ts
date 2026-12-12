@@ -1,11 +1,3 @@
-// The Good Eggs API's front door. A charity's data is served by the platform's own app; this service stands in front
-// of it on the API hostname (api.goodeggs.net, under /v1) and does four things:
-//   1. refuses a method the API never takes, and a body too large to be a change;
-//   2. slows a caller down by address, before the app sees the request;
-//   3. passes the request to the app (src/upstream.ts) and gives its answer back as it came;
-//   4. serves the browsable reference at /docs.
-// It holds no database access and knows nothing about a charity's records: which token may read what, what an answer
-// leaves out and what a change must satisfy are the app's rules, in one place.
 import { Scalar } from '@scalar/hono-api-reference'
 import { Hono } from 'hono'
 import { requestHost } from './host.js'
@@ -21,7 +13,6 @@ export type ApiDeps = {
 const defaultDeps: ApiDeps = {
   limiter: () => getLimiter(EDGE_IP_LIMIT),
   ask: askApp,
-  // Never the request or the token: only the error's name.
   log: (msg, err) => console.error(`${msg}: ${(err as { name?: string } | null)?.name ?? 'Error'}`),
 }
 
@@ -35,6 +26,12 @@ const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-cont
 const refuse = (status: number, code: string, message: string, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify({ error: { code, message } }), { status, headers: { ...HEADERS, ...headers } })
 
+/**
+ * The API's front door. It refuses a method the API never takes and a body too large to be a change, slows a caller
+ * down by address, passes the request to the platform's app and gives its answer back as it came, and serves the
+ * reference at /docs. It holds no database access and no rule about a charity's records: those are the app's.
+ * `/v1` (the API hostname) and `/api/v1` (a charity's own hostname) are the same address.
+ */
 export function createApp(over: Partial<ApiDeps> = {}) {
   const deps = { ...defaultDeps, ...over }
   const root = new Hono()
@@ -61,18 +58,13 @@ export function createApp(over: Partial<ApiDeps> = {}) {
       body = { text, contentType: req.headers.get('content-type') }
     }
     const url = new URL(req.url)
-    // /v1/people and /api/v1/people are the same address: the app's is /api/v1.
     const path = url.pathname.replace(/^\/(api\/)?v1/, '').replace(/\/$/, '')
     const answer = await deps.ask({ method: req.method, path: `${path}${url.search}`, host, authorization: req.headers.get('authorization'), body, clientIp: ip })
     return new Response(answer.body, { status: answer.status, headers: { ...HEADERS, ...answer.headers } })
   })
-  // /v1 is the API hostname's address; /api/v1 is the one a charity's own hostname has always had.
   root.route('/v1', api)
   root.route('/api/v1', api)
 
-  // The browsable reference (Scalar's middleware for Hono), drawn in the reader's browser from the OpenAPI file the
-  // app serves. It holds no data and needs no token to read. Its script comes from jsDelivr at a pinned version, so a
-  // new release of it reaches this page only when DOCS_SCRIPT changes here.
   root.get('/docs', Scalar({ url: '/v1/openapi.json', pageTitle: 'Good Eggs API', cdn: DOCS_SCRIPT, hideClientButton: true, telemetry: false, showDeveloperTools: 'never', agent: { disabled: true } }))
   root.get('/', (c) => c.redirect('/docs', 302))
   return root

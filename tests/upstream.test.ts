@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { askApp, type Ask } from '../src/upstream.js'
 
-// How a request reaches the platform's app (src/upstream.ts), with fetch faked.
-
 const TOKEN = `Bearer ge_api_${'a'.repeat(43)}`
 const ask: Ask = { method: 'PATCH', path: '/partners/8', host: 'api.example', authorization: TOKEN, body: { text: '{"name":"x"}', contentType: 'application/json' }, clientIp: '203.0.113.9' }
 const env = { APP_ORIGIN: 'https://app.internal/', EDGE_PROXY_SECRET: 's3' }

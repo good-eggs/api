@@ -1,5 +1,3 @@
-// The front door's own rate limit: by the caller's address, before the platform's app sees the request. The app keeps
-// its own limits (per address and charity, per token), counted under its own keys.
 import crypto from 'node:crypto'
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'

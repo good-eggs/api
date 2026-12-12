@@ -5,9 +5,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '../src/app.js'
 import { askApp } from '../src/upstream.js'
 
-// The whole service over real HTTP: a caller, this front door, and a stand-in for the platform's app that records
-// what reached it. No database anywhere: this service has none. The app's own side is tested in its repository.
-
 type Seen = { method: string; url: string; headers: IncomingMessage['headers']; body: string }
 const seen: Seen[] = []
 let stub: Server
@@ -30,7 +27,7 @@ beforeAll(async () => {
     })
   })
   await new Promise<void>((r) => stub.listen(0, '127.0.0.1', r))
-  const env = { APP_ORIGIN: `http://127.0.0.1:${(stub.address() as AddressInfo).port}`, EDGE_PROXY_SECRET: 'int-secret' }
+  const env = { APP_ORIGIN: `http:
   const app = createApp({ limiter: () => ({ limit: async () => ({ success: true }) }), ask: (a) => askApp(a, { env }), log: () => {} })
   await new Promise<void>((r) => { door = serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1' }, () => r()) })
   base = `http://127.0.0.1:${(door.address() as AddressInfo).port}`

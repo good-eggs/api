@@ -1,10 +1,7 @@
-// The hostname a request was asked on. This service does not know which hostnames are charities': it names the
-// hostname to the platform's app, which does.
 const HOSTNAME = /^[a-z0-9.-]+$/
 /** A hostname as the platform stores it: lower-case, no port, no trailing dot. Null for anything else. */
 export function normaliseHost(raw: string | null | undefined): string | null {
   const first = raw?.split(',')[0]?.trim()
-  // ASCII before lower-casing: toLowerCase maps some non-ASCII letters to ASCII ones.
   if (!first || !/^[A-Za-z0-9.:[\]-]+$/.test(first)) return null
   const lower = first.toLowerCase()
   if (/^\[::1\](:\d+)?$/.test(lower)) return 'localhost'

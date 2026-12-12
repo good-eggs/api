@@ -5,13 +5,9 @@ import { normaliseHost } from '../src/host.js'
 import type { ApiErrorBody, Ok, Partner } from '../src/types.js'
 import { Unavailable, type Answer, type Ask } from '../src/upstream.js'
 
-// The front door (src/app.ts) with the platform's app faked. What it sends the app, and what it does with the app's
-// answer, over real HTTP: tests/front-door.int.test.ts.
-
 const TOKEN = `Bearer ge_api_${'a'.repeat(43)}`
 const pass = { limit: async () => ({ success: true }) }
 const stop = { limit: async () => ({ success: false }) }
-// Typed by the generated OpenAPI types: a fixture the API could not answer does not compile.
 const PARTNER: Partner = {
   id: 8, name: 'Riverside Food Bank', contact_name: 'Sam Lee', email: 'sam@riverside.example', phone: null, website: null, address: null, organisation_id: null,
   incorporated: false, email_source: null, archived: false, created_at: '2026-12-01T10:00:00.000Z', updated_at: '2026-12-01T10:00:00.000Z',
@@ -25,7 +21,7 @@ function door(answer: Answer | (() => Promise<Answer>) = { status: 200, body: JS
   return { app, asked }
 }
 const req = (path: string, init: RequestInit & { host?: string } = {}) =>
-  new Request(`https://internal${path}`, { ...init, headers: { 'x-forwarded-host': init.host ?? 'api.example', 'x-forwarded-for': '203.0.113.9', authorization: TOKEN, ...(init.headers as Record<string, string>) } })
+  new Request(`https:
 
 describe('passing a request on', () => {
   it('sends the path, the hostname asked, the token and the caller’s address, and gives the answer back as it came', async () => {
