@@ -10,7 +10,9 @@ RUN pnpm build && pnpm prune --prod
 
 FROM node:22-bookworm-slim
 WORKDIR /app
-ENV NODE_ENV=production APP_ENV=production PORT=8080
+# The commit the image was built from (cloudbuild.yaml passes it): /health names it.
+ARG APP_COMMIT=
+ENV NODE_ENV=production APP_ENV=production PORT=8080 APP_COMMIT=$APP_COMMIT
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node package.json ./

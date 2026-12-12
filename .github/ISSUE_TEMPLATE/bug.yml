@@ -1,0 +1,19 @@
+name: Something is wrong
+description: The API answered wrongly, or not at all.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Never paste a token or anyone's personal data. A security problem goes through "Report a security problem" instead.
+  - type: input
+    id: request
+    attributes: { label: The request, description: 'Method and path, without the token.', placeholder: 'GET /v1/people?limit=10' }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What you expected }
+    validations: { required: true }
+  - type: textarea
+    id: got
+    attributes: { label: What you got, description: 'The status code and the error code, with personal data removed.' }
+    validations: { required: true }

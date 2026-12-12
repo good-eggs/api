@@ -1,0 +1,15 @@
+# How a release's notes are grouped (Actions > Release). A pull request lands in the first group whose label it has.
+changelog:
+  exclude:
+    labels: [skip-release-notes]
+  categories:
+    - title: Breaking changes
+      labels: [breaking]
+    - title: New
+      labels: [enhancement]
+    - title: Fixed
+      labels: [bug]
+    - title: Dependencies
+      labels: [dependencies]
+    - title: Everything else
+      labels: ['*']

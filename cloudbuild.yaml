@@ -5,7 +5,7 @@ substitutions:
   _IMAGE: europe-west2-docker.pkg.dev/good-eggs-storage/good-eggs/api
 steps:
   - name: gcr.io/cloud-builders/docker
-    args: [build, '-t=${_IMAGE}:${SHORT_SHA}', '-t=${_IMAGE}:latest', .]
+    args: [build, '--build-arg=APP_COMMIT=${SHORT_SHA}', '-t=${_IMAGE}:${SHORT_SHA}', '-t=${_IMAGE}:latest', .]
 images:
   - ${_IMAGE}:${SHORT_SHA}
   - ${_IMAGE}:latest
