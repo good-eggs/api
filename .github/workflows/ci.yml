@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
 
-# Nothing here needs more than to read the code. Publishing to npm is its own workflow, run by hand.
+# Nothing here needs more than to read the code. Publishing to npm is its own workflow.
 permissions:
   contents: read
 
