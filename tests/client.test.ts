@@ -11,7 +11,7 @@ type Call = { url: string; method: string; headers: Record<string, string>; body
 function fake(answers: (unknown | Response)[]) {
   const calls: Call[] = []
   const send = (async (url: URL | string, init: RequestInit = {}) => {
-    calls.push({ url: String(url), method: init.method ?? 'GET', headers: init.headers as Record<string, string>, body: init.body as string | undefined })
+    calls.push({ url: String(url), method: init.method ?? 'GET', headers: Object.fromEntries(new Headers(init.headers)), body: init.body as string | undefined })
     const next = answers.shift()
     return next instanceof Response ? next : new Response(JSON.stringify(next), { status: 200 })
   }) as typeof fetch
@@ -52,6 +52,14 @@ describe('the client', () => {
     await api.features(); await api.people.list(); await api.people.get(3); await api.volunteers.list(); await api.donations.list(); await api.donations.get(4)
     await api.events.list(); await api.events.get(5); await api.events.attendance(5).list(); await api.cases.list(); await api.cases.get(6); await api.organisations.list()
     expect(calls.map((c) => c.url.replace(DEFAULT_BASE_URL, ''))).toEqual(['/features', '/people', '/people/3', '/volunteers', '/donations', '/donations/4', '/events', '/events/5', '/events/5/attendance', '/cases', '/cases/6', '/organisations'])
+  })
+  it('keeps two clients apart: each sends its own token to its own address', async () => {
+    const seen: string[] = []
+    const send = (async (url: URL | string, init: RequestInit = {}) => { seen.push(`${new Headers(init.headers).get('authorization')} ${String(url)}`); return new Response('{"data":[],"next_after":null}') }) as typeof fetch
+    const a = createClient({ token: 'ge_api_a', fetch: send })
+    const b = createClient({ token: 'ge_api_b', baseUrl: 'https://otter.example/api/v1', fetch: send })
+    await Promise.all([a.people.list(), b.people.list(), a.cases.list()])
+    expect(seen).toEqual([`Bearer ge_api_a ${DEFAULT_BASE_URL}/people`, 'Bearer ge_api_b https://otter.example/api/v1/people', `Bearer ge_api_a ${DEFAULT_BASE_URL}/cases`])
   })
   it('works against a charity’s own address', async () => {
     const calls: string[] = []
