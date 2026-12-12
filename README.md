@@ -22,7 +22,7 @@ passes the request on and gives the answer back as it came.
 | A rate limit by caller's address, before the app sees a request | Which charity a token belongs to, and that charity's records |
 | Refusing methods the API never takes, and oversized bodies | What an answer leaves out (notes, special category data) |
 | The browsable reference at `/docs` | The rules for a change, the audit trail, the OpenAPI file |
-| Generated TypeScript types for the API (`src/types.ts`) | The database: every table and migration |
+| A typed client for the API, published to npm (`client/`) | The database: every table and migration |
 
 So a mistake here cannot leak a record: this service never holds one it was not handed by the app for that caller.
 
@@ -41,15 +41,27 @@ anything but JSON (a page, a redirect, nothing), or not within 15 seconds, the c
 
 A charity's own hostname (`https://your-charity.example/api/v1/…`) is served by the app directly and never comes here.
 
-## Types
+## The client package
 
-`src/generated/api.d.ts` is generated from the OpenAPI file the app serves, and `src/types.ts` names the useful parts
-(`Partner`, `Person`, `Ok<'/partners'>`, …). Nothing here describes a record by hand. The tests' fixtures are typed
-with them, so an answer the API could not give does not compile. After the API changes:
+`client/` is a typed client for the API, published to npm as `@good-eggs/api`, for anyone writing code against it:
+
+```ts
+import { createClient } from '@good-eggs/api'
+
+const api = createClient({ token: process.env.GOOD_EGGS_TOKEN! })
+for await (const partner of api.partners.all()) console.log(partner.name)
+```
+
+Its types are generated, never written by hand: `client/src/generated/api.ts` comes from the OpenAPI file the app
+serves, and `client/src/index.ts` names the useful parts (`Partner`, `Person`, `Ok<'/partners'>`, …). This
+service's own tests use them too, so a fixture the API could not answer does not compile. After the API changes:
 
 ```bash
 pnpm types:pull
 ```
+
+Then raise the version in `client/package.json`. A maintainer publishes it from **Actions > Publish client**. See
+[client/README.md](client/README.md) for how to use it.
 
 ## Running it
 
@@ -75,6 +87,7 @@ answers 503, and the tests are the way to work: they stand in for the app.
 | `pnpm typecheck` | TypeScript. |
 | `pnpm build` then `pnpm start` | The compiled server, as the container runs it. |
 | `pnpm types:pull` | Regenerates the API's types from the live OpenAPI file. |
+| `pnpm client:build` | Builds the client package into `client/dist`. |
 
 ## Contributing
 

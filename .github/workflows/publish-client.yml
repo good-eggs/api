@@ -1,0 +1,46 @@
+name: Publish client
+
+# Publishes client/ to npm as the version in client/package.json. Run by hand by a maintainer, from main:
+# Actions > Publish client > Run workflow. It does nothing when that version is already on npm.
+#
+# There is no npm token in this repository. npm trusts this workflow itself (a "trusted publisher", set on the
+# package at npmjs.com by a maintainer), and proves who is publishing with GitHub's own identity token.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: { group: publish-client, cancel-in-progress: false }
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v6
+        with: { version: 9.15.9 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm, registry-url: 'https://registry.npmjs.org' }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm client:build
+      - name: Publish, unless this version is already there
+        working-directory: client
+        run: |
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "$name@$version is already on npm: nothing to do."
+            exit 0
+          fi
+          # Trusted publishing needs npm 11.5.1 or later.
+          npm install -g npm@latest
+          npm publish --access public

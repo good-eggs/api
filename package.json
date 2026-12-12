@@ -16,7 +16,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:int": "vitest run -c vitest.int.config.ts",
-    "types:pull": "openapi-typescript https://api.goodeggs.net/v1/openapi.json -o src/generated/api.d.ts"
+    "types:pull": "openapi-typescript https://api.goodeggs.net/v1/openapi.json -o client/src/generated/api.ts",
+    "client:build": "tsc -p client/tsconfig.json"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

@@ -27,6 +27,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: The client package builds and packs
+        run: pnpm client:build && cd client && npm pack --dry-run
       - name: The container image builds
         run: docker build -t good-eggs-api:ci .
 

@@ -31,10 +31,15 @@ Nothing else is needed: no database and no Docker. The tests stand in for the pl
   that title, and a check refuses any other shape. Commits inside the pull request can be named anything.
 - Outside the organisation you work from a fork, and a maintainer approves the first run of the checks.
 
+## A good place to start
+
+The client package in `client/` is where most help is useful: clearer errors, retries, examples, better docs. It has
+no dependencies and is tested with a faked `fetch` (`tests/client.test.ts`).
+
 ## What will be turned down
 
 - Anything that gives this service a database, a copy of a table's shape, or a rule about a charity's records.
   Those live in the platform's app. A new endpoint or field is asked for in an issue here and built there.
 - Passing a caller's cookies or arbitrary headers on to the app, or the app's back to the caller.
 - Sending a request anywhere but `APP_ORIGIN`.
-- A change to `src/generated/api.d.ts` by hand: it is generated (`pnpm types:pull`).
+- A change to `client/src/generated/api.ts` by hand: it is generated (`pnpm types:pull`).

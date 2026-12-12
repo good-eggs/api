@@ -4,5 +4,5 @@
     "strict": true, "noUncheckedIndexedAccess": false, "skipLibCheck": true, "esModuleInterop": true,
     "outDir": "dist", "rootDir": ".", "noEmit": true
   },
-  "include": ["src", "tests", "*.ts"]
+  "include": ["src", "tests", "client/src", "*.ts"]
 }

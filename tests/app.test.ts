@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { API_BODY_MAX, createApp, type ApiDeps } from '../src/app.js'
 import { clientIp, memoryLimiter } from '../src/limit.js'
 import { normaliseHost } from '../src/host.js'
-import type { ApiErrorBody, Ok, Partner } from '../src/types.js'
+import type { ApiErrorBody, Ok, Partner } from '../client/src/index.js'
 import { Unavailable, type Answer, type Ask } from '../src/upstream.js'
 
 const TOKEN = `Bearer ge_api_${'a'.repeat(43)}`
