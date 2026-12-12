@@ -1,7 +1,4 @@
-# Every change is reviewed by a maintainer. The pipeline, the container and the deploy config are listed by name so a
-# change to them is never missed in a larger pull request.
+# Every change is reviewed by a maintainer. The pipeline is listed by name so a change to it is never missed in a
+# larger pull request: the publish workflow is what npm trusts.
 *                   @drfarr
 /.github/           @drfarr
-/Dockerfile         @drfarr
-/cloudbuild.yaml    @drfarr
-/src/upstream.ts    @drfarr

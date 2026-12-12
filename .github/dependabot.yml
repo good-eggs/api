@@ -24,13 +24,3 @@ updates:
     commit-message: { prefix: chore, include: scope }
     groups:
       actions: { patterns: ['*'] }
-  - package-ecosystem: docker
-    directory: /
-    schedule: { interval: weekly, day: monday }
-    labels: [dependencies]
-    # Titles the pull request "chore(deps): …", which the title check needs.
-    commit-message: { prefix: chore, include: scope }
-    ignore:
-      # The runtime stays on Node 22 until it is changed on purpose, with package.json and CI.
-      - dependency-name: node
-        update-types: [version-update:semver-major]

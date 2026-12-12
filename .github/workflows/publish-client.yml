@@ -1,6 +1,6 @@
 name: Publish client
 
-# Publishes client/ to npm as the version in client/package.json. Run by hand by a maintainer, from main:
+# Publishes this package to npm as the version in package.json. Run by hand by a maintainer, from main:
 # Actions > Publish client > Run workflow. It does nothing when that version is already on npm.
 #
 # There is no npm token in this repository. npm trusts this workflow itself (a "trusted publisher", set on the
@@ -31,9 +31,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm client:build
+      - run: pnpm build
+      - run: pnpm test:pack
       - name: Publish, unless this version is already there
-        working-directory: client
         run: |
           name=$(node -p "require('./package.json').name")
           version=$(node -p "require('./package.json').version")

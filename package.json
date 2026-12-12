@@ -1,35 +1,54 @@
 {
-  "name": "good-eggs-api",
+  "name": "@good-eggs/api",
   "version": "0.1.0",
-  "private": true,
+  "description": "A typed client for the Good Eggs charity API. The types are generated from the API's own description.",
+  "license": "MIT",
   "type": "module",
-  "description": "The Good Eggs API's front door: a Hono service that passes each request to the platform's app. No database.",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "engines": {
-    "node": ">=22"
+    "node": ">=18"
   },
   "packageManager": "pnpm@9.15.9",
-  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/good-eggs/api.git"
+  },
+  "homepage": "https://api.goodeggs.net/docs",
+  "bugs": "https://github.com/good-eggs/api/issues",
+  "keywords": [
+    "good eggs",
+    "charity",
+    "api",
+    "client",
+    "typescript"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
-    "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
     "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:int": "vitest run -c vitest.int.config.ts",
-    "types:pull": "openapi-typescript https://api.goodeggs.net/v1/openapi.json -o client/src/generated/api.ts",
-    "client:build": "tsc -p client/tsconfig.json"
-  },
-  "dependencies": {
-    "@hono/node-server": "^2.1.11",
-    "@scalar/hono-api-reference": "0.12.31",
-    "@upstash/ratelimit": "^2",
-    "@upstash/redis": "^1",
-    "hono": "^5.0.1"
+    "test:pack": "node scripts/pack-check.mjs",
+    "types:pull": "openapi-typescript https://api.goodeggs.net/v1/openapi.json -o src/generated/api.ts",
+    "prepublishOnly": "pnpm build"
   },
   "devDependencies": {
     "@types/node": "^22",
     "openapi-typescript": "^7.13.0",
-    "tsx": "4.23.15",
     "typescript": "5.7.3",
     "vitest": "4.1.12"
   }

@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { createClient, DEFAULT_BASE_URL, GoodEggsApiError, type Account, type NewPartner, type Page, type Partner, type PartnerChanges, type Person, type PersonWithConsents } from '../client/src/index.js'
+import { createClient, DEFAULT_BASE_URL, GoodEggsApiError, type Account, type NewPartner, type Page, type Partner, type PartnerChanges, type Person, type PersonWithConsents } from '../src/index.js'
 
 const TOKEN = `ge_api_${'a'.repeat(43)}`
 const PARTNER: Partner = {
