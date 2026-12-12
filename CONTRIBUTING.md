@@ -26,13 +26,14 @@ pnpm test && pnpm test:int
 - A merge to `main` deploys to production once the same two jobs pass again. There is no other way to deploy, and no
   secret in this repository: the deploy job proves who it is to Google Cloud with GitHub's own identity token, which
   Google accepts only from `main` of this repository.
-- This API is read only and leaves out notes, summaries, files and special category data on purpose (see "What keeps
+- This service only reads the database, and leaves out notes, summaries, files and special category data on purpose (see "What keeps
   it safe"). A change that adds a field or an endpoint says in the pull request why it is safe to serve.
 - Label the pull request `enhancement`, `bug`, `breaking` or `dependencies`: release notes are grouped by them.
 - Outside the organisation you work from a fork, and a maintainer approves the first run of the checks.
 
 ## What will be turned down
 
-- Anything that writes. This API is read only.
+- Anything that writes to the database. This service only reads it; a change is passed to the platform's own app
+  (`src/forward.ts`), and which changes exist is decided there.
 - A field that is a note, a summary, a file, a date of birth, gender, ethnicity or a DBS detail.
 - A change to `db/schema.sql` by hand: it is a snapshot a maintainer refreshes.

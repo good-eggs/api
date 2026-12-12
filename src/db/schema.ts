@@ -11,7 +11,7 @@ const stamps = () => ({ createdAt: timestamp('created_at', tz).notNull(), update
 
 // No row-level security on these four: a request reads them before it knows its charity.
 export const tenants = app.table('tenants', { id: text('id').primaryKey(), name: text('name').notNull(), status: text('status').notNull(), demo: boolean('demo').notNull() })
-export const tenantDomains = app.table('tenant_domains', { hostname: text('hostname').primaryKey(), tenantId: tenantId() })
+export const tenantDomains = app.table('tenant_domains', { hostname: text('hostname').primaryKey(), tenantId: tenantId(), isPrimary: boolean('is_primary').notNull() })
 export const tenantBilling = app.table('tenant_billing', {
   tenantId: text('tenant_id').primaryKey(), pricePence: integer('price_pence'), status: text('status').notNull(), billingExempt: boolean('billing_exempt').notNull(),
   cancelledUnpaid: boolean('cancelled_unpaid').notNull(), holdWaivedAt: timestamp('hold_waived_at', tz),
@@ -62,4 +62,15 @@ export const casePathways = app.table('case_pathways', { id: id(), tenantId: ten
 export const cases = app.table('cases', {
   id: id(), tenantId: tenantId(), personId: integer('person_id').notNull(), pathwayId: integer('pathway_id').notNull(), concern: text('concern').notNull(),
   status: text('status').notNull(), startDate: date('start_date').notNull(), endDate: date('end_date'), ...stamps(),
+})
+
+// Partners and directory organisations: the columns served, and no notes.
+export const partners = app.table('partners', {
+  id: id(), tenantId: tenantId(), name: text('name').notNull(), contactName: text('contact_name'), email: text('email'), phone: text('phone'), website: text('website'),
+  address: text('address'), directoryOrganisationPayloadId: integer('directory_organisation_payload_id'), emailSource: text('email_source'),
+  incorporated: boolean('incorporated').notNull(), archivedAt: timestamp('archived_at', tz), ...stamps(),
+})
+export const directoryOrganisations = app.table('directory_organisations', {
+  id: id(), tenantId: tenantId(), name: text('name').notNull(), website: text('website'), description: text('description'), locality: text('locality').notNull(),
+  showOnWebsite: boolean('show_on_website').notNull(), listInDirectory: boolean('list_in_directory').notNull(), relationships: text('crm_relationships').array().notNull(), ...stamps(),
 })
