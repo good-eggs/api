@@ -1,0 +1,17 @@
+# The test database: Postgres with the platform's schema loaded from db/schema.sql. `pnpm db:up` starts it,
+# `pnpm db:reset` recreates it after the snapshot changes. Port 5434, so it sits beside the main repository's on 5433.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports: ['127.0.0.1:5434:5432']
+    volumes:
+      - ./db/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+      - ./db/schema.sql:/schema.sql:ro
+    healthcheck:
+      # The schema loads after the server first accepts connections: ready means the last table is there.
+      test: ['CMD-SHELL', 'psql -U postgres -d good_eggs_api_test -Atc "select 1 from app.tenant_api_tokens limit 1" || exit 1']
+      interval: 2s
+      timeout: 5s
+      retries: 60
