@@ -9,25 +9,22 @@ pnpm install
 ```
 
 ```bash
-pnpm db:up
-```
-
-```bash
 pnpm test && pnpm test:int
 ```
 
-`pnpm db:up` needs Docker. It starts Postgres with the tables this service reads and no data.
+Nothing else is needed: no database and no Docker. The tests stand in for the platform's app.
 
 ## How a change gets in
 
 - Work on a branch and open a pull request to `main`. Nobody pushes to `main` directly.
-- Every pull request runs `checks` (types, unit tests, build, the container image) and `integration` (the service on
-  Postgres). Both must pass, and a maintainer reviews it (`.github/CODEOWNERS`).
+- Every pull request runs `checks` (types, unit tests, build, the container image) and `integration` (the service over
+  real HTTP, against a stand-in for the platform's app). Both must pass, with the title check below, and a maintainer reviews it (`.github/CODEOWNERS`).
 - A merge to `main` deploys to production once the same two jobs pass again. There is no other way to deploy, and no
   secret in this repository: the deploy job proves who it is to Google Cloud with GitHub's own identity token, which
   Google accepts only from `main` of this repository.
-- This service only reads the database, and leaves out notes, summaries, files and special category data on purpose (see "What keeps
-  it safe"). A change that adds a field or an endpoint says in the pull request why it is safe to serve.
+- This service holds no data and no database access (see "What this service is, and is not" in the README). A
+  change that passes more of a caller's request on, or more of the app's answer back, says in the pull request why
+  that is safe.
 - Label the pull request `enhancement`, `bug`, `breaking` or `dependencies`: release notes are grouped by them.
 - Title the pull request as a [conventional commit](https://www.conventionalcommits.org): `feat: add volunteers`,
   `fix(tokens): refuse an expired token`, `docs: …`, `chore: …`. It is squashed into one commit on `main` under
@@ -36,7 +33,8 @@ pnpm test && pnpm test:int
 
 ## What will be turned down
 
-- Anything that writes to the database. This service only reads it; a change is passed to the platform's own app
-  (`src/forward.ts`), and which changes exist is decided there.
-- A field that is a note, a summary, a file, a date of birth, gender, ethnicity or a DBS detail.
-- A change to `db/schema.sql` by hand: it is a snapshot a maintainer refreshes.
+- Anything that gives this service a database, a copy of a table's shape, or a rule about a charity's records.
+  Those live in the platform's app. A new endpoint or field is asked for in an issue here and built there.
+- Passing a caller's cookies or arbitrary headers on to the app, or the app's back to the caller.
+- Sending a request anywhere but `APP_ORIGIN`.
+- A change to `src/generated/api.d.ts` by hand: it is generated (`pnpm types:pull`).
