@@ -1,0 +1,7 @@
+# Every change is reviewed by a maintainer. The pipeline, the container and the deploy config are listed by name so a
+# change to them is never missed in a larger pull request.
+*                   @drfarr
+/.github/           @drfarr
+/Dockerfile         @drfarr
+/cloudbuild.yaml    @drfarr
+/db/                @drfarr

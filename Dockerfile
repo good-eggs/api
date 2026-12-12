@@ -1,0 +1,19 @@
+# The API as one container (Cloud Run). It runs no migrations: the main repo owns the database.
+FROM node:22-bookworm-slim AS build
+WORKDIR /app
+RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY tsconfig.json tsconfig.build.json ./
+COPY src ./src
+RUN pnpm build && pnpm prune --prod
+
+FROM node:22-bookworm-slim
+WORKDIR /app
+ENV NODE_ENV=production APP_ENV=production PORT=8080
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/dist ./dist
+COPY --chown=node:node package.json ./
+USER node
+EXPOSE 8080
+CMD ["node", "dist/index.js"]
