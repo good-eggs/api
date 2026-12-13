@@ -1,4 +1,4 @@
-import { client, defineConfig, types } from '@dan-farr/kiln'
+import { client, defineConfig, types } from '@dan.farr/kiln'
 
 /**
  * What `pnpm types:pull` generates into `src/generated` from the live API's description: the types, and one function

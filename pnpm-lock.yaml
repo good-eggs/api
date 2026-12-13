@@ -8,9 +8,9 @@ importers:
 
   .:
     devDependencies:
-      '@dan-farr/kiln':
-        specifier: 0.1.1
-        version: 0.1.1(typescript@5.7.3)
+      '@dan.farr/kiln':
+        specifier: 0.1.8
+        version: 0.1.8(typescript@5.7.3)
       '@types/node':
         specifier: ^22
         version: 22.20.8
@@ -23,8 +23,8 @@ importers:
 
 packages:
 
-  '@dan-farr/kiln@0.1.1':
-    resolution: {integrity: sha512-GJnDrmiKJenyZh0u5tNzGZ7Qf2um8h/8NOXRuCYAIK19LU8UCkauDFnE2Rne4K66XxwLbiUzRbQoaI0raWCPag==}
+  '@dan.farr/kiln@0.1.8':
+    resolution: {integrity: sha512-SjC4fjN6yuzPnlQR5IOW/aIX0HCi2MtLXM2MPL/F7wq/bruU06lIvyPJTRCZ9gs0qZ1owAqZ94aJzzDiTZaUaw==}
     engines: {node: '>=22.18'}
     hasBin: true
     peerDependencies:
@@ -625,7 +625,7 @@ packages:
 
 snapshots:
 
-  '@dan-farr/kiln@0.1.1(typescript@5.7.3)':
+  '@dan.farr/kiln@0.1.8(typescript@5.7.3)':
     dependencies:
       yaml: 2.9.1
     optionalDependencies:

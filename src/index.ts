@@ -92,8 +92,7 @@ export function createClient(options: ClientOptions) {
   const init: RequestOptions = {
     baseUrl: (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, ''),
     headers: { authorization: `Bearer ${options.token}`, accept: 'application/json' },
-    /** The API's root is asked for without its trailing slash, which the API would only redirect away. */
-    fetch: ((url: RequestInfo | URL, request?: RequestInit) => send(String(url).replace(/\/(?=\?|$)/, ''), request)) as typeof fetch,
+    fetch: send,
   }
 
   const one = async <R extends Answer>(asked: Promise<R>): Promise<Data<R>> => ((await answer(asked)) as { data: Data<R> }).data
