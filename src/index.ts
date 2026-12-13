@@ -21,7 +21,7 @@ type Data<R> = Body<R> extends { data: infer D } ? D : never
 type Item<R> = Data<R> extends readonly (infer T)[] ? T : never
 
 /** One page of a list: the records, and what to pass as `after` for the next page (null on the last). */
-export type Page<T> = { data: T[]; next_after: number | null }
+export type Page<T> = { data: T[]; next_after: string | null }
 /** What every list takes: how many, where to carry on from, and only records changed since a date. */
 export type ListQuery = NonNullable<ops.ListPeopleArgs['query']>
 
@@ -31,6 +31,12 @@ export type NewPartner = ops.CreatePartnerArgs['body']
 export type PartnerChanges = ops.UpdatePartnerArgs['body']
 export type NewOrganisation = ops.CreateOrganisationArgs['body']
 export type OrganisationChanges = ops.UpdateOrganisationArgs['body']
+
+/**
+ * What an id looks like. Every record's id is this text (never a number), and so is the `after` of a list. Checked
+ * before a request is sent, so a slip is a TypeError here and not a 404 from the API.
+ */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** The API's public address. */
 export const DEFAULT_BASE_URL = 'https://api.goodeggs.net/v1'
@@ -110,9 +116,9 @@ export function createClient(options: ClientOptions) {
       },
     }
   }
-  const at = (n: number): { path: { id: number } } => {
-    if (!Number.isSafeInteger(n) || n < 1) throw new TypeError('an id is a whole number, 1 or more')
-    return { path: { id: n } }
+  const at = (id: string): { path: { id: string } } => {
+    if (typeof id !== 'string' || !UUID.test(id)) throw new TypeError('an id is the text the API gave as a record’s id, like 0193b3a0-7c1e-7000-8000-000000000001')
+    return { path: { id } }
   }
 
   return {
@@ -121,38 +127,38 @@ export function createClient(options: ClientOptions) {
     /** Manage's features and which are switched on. Any token. */
     features: () => one(ops.listFeatures(init)),
     /** People: contact details. Needs People. */
-    people: { ...listing((query) => ops.listPeople({ query }, init)), /** One person, with their consents. */ get: (personId: number) => one(ops.getPerson(at(personId), init)) },
+    people: { ...listing((query) => ops.listPeople({ query }, init)), /** One person, with their consents. */ get: (personId: string) => one(ops.getPerson(at(personId), init)) },
     /** Volunteer records. Needs People. */
     volunteers: listing((query) => ops.listVolunteers({ query }, init)),
     /** Donations, amounts in pence. Needs Fundraising. */
-    donations: { ...listing((query) => ops.listDonations({ query }, init)), get: (donationId: number) => one(ops.getDonation(at(donationId), init)) },
+    donations: { ...listing((query) => ops.listDonations({ query }, init)), get: (donationId: string) => one(ops.getDonation(at(donationId), init)) },
     /** Calendar events and who came. Needs Activities. */
     events: {
       ...listing((query) => ops.listEvents({ query }, init)),
-      get: (eventId: number) => one(ops.getEvent(at(eventId), init)),
+      get: (eventId: string) => one(ops.getEvent(at(eventId), init)),
       /** Who was invited to one event and whether they came. */
-      attendance: (eventId: number) => {
+      attendance: (eventId: string) => {
         const event = at(eventId)
         return listing((query) => ops.listAttendance({ ...event, query }, init))
       },
     },
     /** Cases: whose, the pathway, the status and the dates. Needs Casework. */
-    cases: { ...listing((query) => ops.listCases({ query }, init)), get: (caseId: number) => one(ops.getCase(at(caseId), init)) },
+    cases: { ...listing((query) => ops.listCases({ query }, init)), get: (caseId: string) => one(ops.getCase(at(caseId), init)) },
     /** Partner organisations. Reading needs Organisations; adding and editing needs "Organisations: add and edit". */
     partners: {
       ...listing((query) => ops.listPartners({ query }, init)),
-      get: (partnerId: number) => one(ops.getPartner(at(partnerId), init)),
+      get: (partnerId: string) => one(ops.getPartner(at(partnerId), init)),
       create: (partner: NewPartner) => one(ops.createPartner({ body: partner }, init)),
       /** Changes only the fields sent. */
-      update: (partnerId: number, changes: PartnerChanges) => one(ops.updatePartner({ ...at(partnerId), body: changes }, init)),
+      update: (partnerId: string, changes: PartnerChanges) => one(ops.updatePartner({ ...at(partnerId), body: changes }, init)),
     },
     /** The directory's organisations. Same permissions as partners. */
     organisations: {
       ...listing((query) => ops.listOrganisations({ query }, init)),
-      get: (organisationId: number) => one(ops.getOrganisation(at(organisationId), init)),
+      get: (organisationId: string) => one(ops.getOrganisation(at(organisationId), init)),
       create: (organisation: NewOrganisation) => one(ops.createOrganisation({ body: organisation }, init)),
       /** Changes only the fields sent. */
-      update: (organisationId: number, changes: OrganisationChanges) => one(ops.updateOrganisation({ ...at(organisationId), body: changes }, init)),
+      update: (organisationId: string, changes: OrganisationChanges) => one(ops.updateOrganisation({ ...at(organisationId), body: changes }, init)),
     },
   }
 }

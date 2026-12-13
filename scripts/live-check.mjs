@@ -33,7 +33,7 @@ try {
 
   let seen = 0
   for await (const person of api.people.all({ limit: 2 })) {
-    if (typeof person.id !== 'number') fail('a person came back without an id.')
+    if (typeof person.id !== 'string') fail('a person came back without an id.')
     seen++
   }
   if (seen < 3) fail(`every page of people together should hold at least 3 records, and held ${seen}.`)

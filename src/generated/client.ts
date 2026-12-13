@@ -55,7 +55,7 @@ export type CreatePartnerArgs = {
     /** Up to 500 characters. */
     address?: string | null;
     /** The id of the directory organisation this partner is, from List organisations. */
-    organisation_id?: number | null;
+    organisation_id?: string | null;
     /** Whether it is a company or a CIO. False when left out. */
     incorporated?: boolean;
     /** Where the email address came from, like “Their website”. */
@@ -84,7 +84,7 @@ export function createPartner(args: CreatePartnerArgs, init?: $rt.RequestOptions
 export type GetCaseArgs = {
   path: {
     /** The case’s id, from the list. */
-    id: number;
+    id: string;
   };
 };
 
@@ -109,7 +109,7 @@ export function getCase(args: GetCaseArgs, init?: $rt.RequestOptions): Promise<G
 export type GetDonationArgs = {
   path: {
     /** The donation’s id, from the list. */
-    id: number;
+    id: string;
   };
 };
 
@@ -134,7 +134,7 @@ export function getDonation(args: GetDonationArgs, init?: $rt.RequestOptions): P
 export type GetEventArgs = {
   path: {
     /** The event’s id, from the list. */
-    id: number;
+    id: string;
   };
 };
 
@@ -159,7 +159,7 @@ export function getEvent(args: GetEventArgs, init?: $rt.RequestOptions): Promise
 export type GetOrganisationArgs = {
   path: {
     /** The organisation’s id, from the list. */
-    id: number;
+    id: string;
   };
 };
 
@@ -184,7 +184,7 @@ export function getOrganisation(args: GetOrganisationArgs, init?: $rt.RequestOpt
 export type GetPartnerArgs = {
   path: {
     /** The partner’s id, from the list. */
-    id: number;
+    id: string;
   };
 };
 
@@ -209,7 +209,7 @@ export function getPartner(args: GetPartnerArgs, init?: $rt.RequestOptions): Pro
 export type GetPersonArgs = {
   path: {
     /** The person’s id, from the list. */
-    id: number;
+    id: string;
   };
 };
 
@@ -236,11 +236,11 @@ export function getPerson(args: GetPersonArgs, init?: $rt.RequestOptions): Promi
 export type ListAttendanceArgs = {
   path: {
     /** The event’s id, from the list. */
-    id: number;
+    id: string;
   };
   query?: {
     /** The next_after of the page before. Leave out for the first page. */
-    after?: number;
+    after?: string;
     /** How many to return: 1 to 200. 50 when left out. */
     limit?: number;
     /** Only records changed since this date, like 2026-12-01 or 2026-12-01T09:30:00Z. */
@@ -251,7 +251,7 @@ export type ListAttendanceArgs = {
 export type ListAttendanceResult =
   | $rt.Ok<200, {
       data: Array<$types.Attendance>;
-      next_after: number | null;
+      next_after: string | null;
     }>
   | $rt.Err<400, $types.ErrorModel>
   | $rt.Err<401, $types.ErrorModel>
@@ -271,7 +271,7 @@ export function listAttendance(args: ListAttendanceArgs, init?: $rt.RequestOptio
 export type ListCasesArgs = {
   query?: {
     /** The next_after of the page before. Leave out for the first page. */
-    after?: number;
+    after?: string;
     /** How many to return: 1 to 200. 50 when left out. */
     limit?: number;
     /** Only records changed since this date, like 2026-12-01 or 2026-12-01T09:30:00Z. */
@@ -282,7 +282,7 @@ export type ListCasesArgs = {
 export type ListCasesResult =
   | $rt.Ok<200, {
       data: Array<$types.Case>;
-      next_after: number | null;
+      next_after: string | null;
     }>
   | $rt.Err<400, $types.ErrorModel>
   | $rt.Err<401, $types.ErrorModel>
@@ -291,7 +291,7 @@ export type ListCasesResult =
 
 /**
  * List cases
- * Your cases in id order, 50 at a time. Pass each answer’s next_after back as after until it is null. Summaries, notes and files are never served. Needs a token given Casework.
+ * Your cases oldest first, 50 at a time. Pass each answer’s next_after back as after until it is null. Summaries, notes and files are never served. Needs a token given Casework.
  * `GET /cases`
  */
 export function listCases(args: ListCasesArgs = {}, init?: $rt.RequestOptions): Promise<ListCasesResult> {
@@ -301,7 +301,7 @@ export function listCases(args: ListCasesArgs = {}, init?: $rt.RequestOptions): 
 export type ListDonationsArgs = {
   query?: {
     /** The next_after of the page before. Leave out for the first page. */
-    after?: number;
+    after?: string;
     /** How many to return: 1 to 200. 50 when left out. */
     limit?: number;
     /** Only records changed since this date, like 2026-12-01 or 2026-12-01T09:30:00Z. */
@@ -312,7 +312,7 @@ export type ListDonationsArgs = {
 export type ListDonationsResult =
   | $rt.Ok<200, {
       data: Array<$types.Donation>;
-      next_after: number | null;
+      next_after: string | null;
     }>
   | $rt.Err<400, $types.ErrorModel>
   | $rt.Err<401, $types.ErrorModel>
@@ -321,7 +321,7 @@ export type ListDonationsResult =
 
 /**
  * List donations
- * Your donations in id order, 50 at a time. Pass each answer’s next_after back as after until it is null. Amounts are in pence. A refunded donation stays listed, with refunded_at set. Needs a token given Fundraising.
+ * Your donations oldest first, 50 at a time. Pass each answer’s next_after back as after until it is null. Amounts are in pence. A refunded donation stays listed, with refunded_at set. Needs a token given Fundraising.
  * `GET /donations`
  */
 export function listDonations(args: ListDonationsArgs = {}, init?: $rt.RequestOptions): Promise<ListDonationsResult> {
@@ -331,7 +331,7 @@ export function listDonations(args: ListDonationsArgs = {}, init?: $rt.RequestOp
 export type ListEventsArgs = {
   query?: {
     /** The next_after of the page before. Leave out for the first page. */
-    after?: number;
+    after?: string;
     /** How many to return: 1 to 200. 50 when left out. */
     limit?: number;
     /** Only records changed since this date, like 2026-12-01 or 2026-12-01T09:30:00Z. */
@@ -342,7 +342,7 @@ export type ListEventsArgs = {
 export type ListEventsResult =
   | $rt.Ok<200, {
       data: Array<$types.Event>;
-      next_after: number | null;
+      next_after: string | null;
     }>
   | $rt.Err<400, $types.ErrorModel>
   | $rt.Err<401, $types.ErrorModel>
@@ -351,7 +351,7 @@ export type ListEventsResult =
 
 /**
  * List events
- * The events on your calendar in id order, 50 at a time. Pass each answer’s next_after back as after until it is null. These are the sessions and meetings staff run, not the events page of your website. Needs a token given Activities.
+ * The events on your calendar oldest first, 50 at a time. Pass each answer’s next_after back as after until it is null. These are the sessions and meetings staff run, not the events page of your website. Needs a token given Activities.
  * `GET /events`
  */
 export function listEvents(args: ListEventsArgs = {}, init?: $rt.RequestOptions): Promise<ListEventsResult> {
@@ -378,7 +378,7 @@ export function listFeatures(init?: $rt.RequestOptions): Promise<ListFeaturesRes
 export type ListOrganisationsArgs = {
   query?: {
     /** The next_after of the page before. Leave out for the first page. */
-    after?: number;
+    after?: string;
     /** How many to return: 1 to 200. 50 when left out. */
     limit?: number;
     /** Only records changed since this date, like 2026-12-01 or 2026-12-01T09:30:00Z. */
@@ -389,7 +389,7 @@ export type ListOrganisationsArgs = {
 export type ListOrganisationsResult =
   | $rt.Ok<200, {
       data: Array<$types.Organisation>;
-      next_after: number | null;
+      next_after: string | null;
     }>
   | $rt.Err<400, $types.ErrorModel>
   | $rt.Err<401, $types.ErrorModel>
@@ -398,7 +398,7 @@ export type ListOrganisationsResult =
 
 /**
  * List organisations
- * The organisations in your directory in id order, 50 at a time. Pass each answer’s next_after back as after until it is null. Internal notes, contacts, logos and tags are not served. Needs a token given Organisations.
+ * The organisations in your directory oldest first, 50 at a time. Pass each answer’s next_after back as after until it is null. Internal notes, contacts, logos and tags are not served. Needs a token given Organisations.
  * `GET /organisations`
  */
 export function listOrganisations(args: ListOrganisationsArgs = {}, init?: $rt.RequestOptions): Promise<ListOrganisationsResult> {
@@ -408,7 +408,7 @@ export function listOrganisations(args: ListOrganisationsArgs = {}, init?: $rt.R
 export type ListPartnersArgs = {
   query?: {
     /** The next_after of the page before. Leave out for the first page. */
-    after?: number;
+    after?: string;
     /** How many to return: 1 to 200. 50 when left out. */
     limit?: number;
     /** Only records changed since this date, like 2026-12-01 or 2026-12-01T09:30:00Z. */
@@ -419,7 +419,7 @@ export type ListPartnersArgs = {
 export type ListPartnersResult =
   | $rt.Ok<200, {
       data: Array<$types.Partner>;
-      next_after: number | null;
+      next_after: string | null;
     }>
   | $rt.Err<400, $types.ErrorModel>
   | $rt.Err<401, $types.ErrorModel>
@@ -428,7 +428,7 @@ export type ListPartnersResult =
 
 /**
  * List partners
- * The partners you work with in id order, 50 at a time. Pass each answer’s next_after back as after until it is null. Archived partners are listed too, with archived set. Notes are never served. Needs a token given Organisations.
+ * The partners you work with oldest first, 50 at a time. Pass each answer’s next_after back as after until it is null. Archived partners are listed too, with archived set. Notes are never served. Needs a token given Organisations.
  * `GET /partners`
  */
 export function listPartners(args: ListPartnersArgs = {}, init?: $rt.RequestOptions): Promise<ListPartnersResult> {
@@ -438,7 +438,7 @@ export function listPartners(args: ListPartnersArgs = {}, init?: $rt.RequestOpti
 export type ListPeopleArgs = {
   query?: {
     /** The next_after of the page before. Leave out for the first page. */
-    after?: number;
+    after?: string;
     /** How many to return: 1 to 200. 50 when left out. */
     limit?: number;
     /** Only records changed since this date, like 2026-12-01 or 2026-12-01T09:30:00Z. */
@@ -449,7 +449,7 @@ export type ListPeopleArgs = {
 export type ListPeopleResult =
   | $rt.Ok<200, {
       data: Array<$types.Person>;
-      next_after: number | null;
+      next_after: string | null;
     }>
   | $rt.Err<400, $types.ErrorModel>
   | $rt.Err<401, $types.ErrorModel>
@@ -458,7 +458,7 @@ export type ListPeopleResult =
 
 /**
  * List people
- * Your people in id order, 50 at a time. Pass each answer’s next_after back as after until it is null. Erased people are never listed. Needs a token given People.
+ * Your people oldest first, 50 at a time. Pass each answer’s next_after back as after until it is null. Erased people are never listed. Needs a token given People.
  * `GET /people`
  */
 export function listPeople(args: ListPeopleArgs = {}, init?: $rt.RequestOptions): Promise<ListPeopleResult> {
@@ -468,7 +468,7 @@ export function listPeople(args: ListPeopleArgs = {}, init?: $rt.RequestOptions)
 export type ListVolunteersArgs = {
   query?: {
     /** The next_after of the page before. Leave out for the first page. */
-    after?: number;
+    after?: string;
     /** How many to return: 1 to 200. 50 when left out. */
     limit?: number;
     /** Only records changed since this date, like 2026-12-01 or 2026-12-01T09:30:00Z. */
@@ -479,7 +479,7 @@ export type ListVolunteersArgs = {
 export type ListVolunteersResult =
   | $rt.Ok<200, {
       data: Array<$types.Volunteer>;
-      next_after: number | null;
+      next_after: string | null;
     }>
   | $rt.Err<400, $types.ErrorModel>
   | $rt.Err<401, $types.ErrorModel>
@@ -488,7 +488,7 @@ export type ListVolunteersResult =
 
 /**
  * List volunteers
- * Your volunteer records in id order, 50 at a time. Pass each answer’s next_after back as after until it is null. Each belongs to a person: read their contact details with person_id. Needs a token given People.
+ * Your volunteer records oldest first, 50 at a time. Pass each answer’s next_after back as after until it is null. Each belongs to a person: read their contact details with person_id. Needs a token given People.
  * `GET /volunteers`
  */
 export function listVolunteers(args: ListVolunteersArgs = {}, init?: $rt.RequestOptions): Promise<ListVolunteersResult> {
@@ -498,7 +498,7 @@ export function listVolunteers(args: ListVolunteersArgs = {}, init?: $rt.Request
 export type UpdateOrganisationArgs = {
   path: {
     /** The organisation’s id, from the list. */
-    id: number;
+    id: string;
   };
   body: {
     /** The organisation’s name. */
@@ -540,7 +540,7 @@ export function updateOrganisation(args: UpdateOrganisationArgs, init?: $rt.Requ
 export type UpdatePartnerArgs = {
   path: {
     /** The partner’s id, from the list. */
-    id: number;
+    id: string;
   };
   body: {
     /** The partner’s name, up to 200 characters. */
@@ -556,7 +556,7 @@ export type UpdatePartnerArgs = {
     /** Up to 500 characters. */
     address?: string | null;
     /** The id of the directory organisation this partner is, from List organisations. */
-    organisation_id?: number | null;
+    organisation_id?: string | null;
     /** Whether it is a company or a CIO. False when left out. */
     incorporated?: boolean;
     /** Where the email address came from, like “Their website”. */
