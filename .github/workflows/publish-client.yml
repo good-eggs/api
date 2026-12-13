@@ -55,8 +55,9 @@ jobs:
         run: npm version "$VERSION" --no-git-tag-version --allow-same-version
         env:
           VERSION: ${{ steps.version.outputs.version }}
-      - if: steps.version.outputs.version != '' || github.event_name == 'workflow_dispatch'
-        run: pnpm install --frozen-lockfile
+      # Always, even with nothing to release: setup-node saves the pnpm store when the job ends, and fails the job
+      # if the store was never made (which happens whenever the lockfile changed, so no saved store was restored).
+      - run: pnpm install --frozen-lockfile
       - if: steps.version.outputs.version != ''
         run: pnpm typecheck
       - if: steps.version.outputs.version != ''
