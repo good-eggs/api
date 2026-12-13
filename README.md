@@ -33,6 +33,12 @@ for await (const donation of api.donations.all({ updated_since: '2026-12-01' }))
 }
 ```
 
+## Ids
+
+Every record's `id` is text like `0193b3a0-7c1e-7000-8000-000000000001`, never a number, and so are the ids that point
+at other records (`person_id`, `organisation_id`). Pass them back exactly as they came. Lists come oldest first. To
+keep a copy up to date, ask again with `updated_since`.
+
 ## Adding and editing
 
 Partners and directory organisations can be added and edited, with a token given "Organisations: add and edit":
