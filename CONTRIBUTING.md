@@ -34,6 +34,11 @@ Clearer errors, retries after a 429, examples, better docs. The whole client is 
   `BREAKING CHANGE:` line in the description the major (the minor while the package is 0.x). Any other type
   releases nothing. The new version is on npm, with a GitHub release, a few minutes after the merge. There is no
   npm token in this repository: npm trusts that one workflow on `main`.
+- Before a release is published the built client is run against the live API (`pnpm test:live`) with a real,
+  read-only token, kept as the repository secret `GOOD_EGGS_API_TOKEN`. It belongs to a charity that exists only for
+  this check and holds made-up records. A token lasts 90 days at most: when it lapses the release stops and says so,
+  and a maintainer makes a new one in that charity's Manage, under API tokens, and saves it over the secret.
+  Running the workflow by hand (Actions > Publish client > Run workflow) tries the new token without releasing.
 
 ## What will be turned down
 

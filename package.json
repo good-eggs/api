@@ -43,6 +43,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:pack": "node scripts/pack-check.mjs",
+    "test:live": "node scripts/live-check.mjs",
     "types:pull": "kiln generate",
     "prepublishOnly": "pnpm build"
   },
