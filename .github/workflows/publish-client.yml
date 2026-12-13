@@ -6,6 +6,9 @@ name: Publish client
 # something to release it is published to npm and given a GitHub release, v<version>, with notes written by GitHub.
 # The version is worked out from the newest v* tag (scripts/next-version.ts), not from package.json.
 #
+# Before anything is published the built client is run against the live API with a real, read-only token for a test
+# charity (scripts/live-check.mjs).
+#
 # There is no npm token in this repository. npm trusts this workflow itself (a "trusted publisher", set on the
 # package at npmjs.com by a maintainer), and proves who is publishing with GitHub's own identity token.
 #
@@ -52,16 +55,24 @@ jobs:
         run: npm version "$VERSION" --no-git-tag-version --allow-same-version
         env:
           VERSION: ${{ steps.version.outputs.version }}
-      - if: steps.version.outputs.version != ''
+      - if: steps.version.outputs.version != '' || github.event_name == 'workflow_dispatch'
         run: pnpm install --frozen-lockfile
       - if: steps.version.outputs.version != ''
         run: pnpm typecheck
       - if: steps.version.outputs.version != ''
         run: pnpm test
-      - if: steps.version.outputs.version != ''
+      - if: steps.version.outputs.version != '' || github.event_name == 'workflow_dispatch'
         run: pnpm build
       - if: steps.version.outputs.version != ''
         run: pnpm test:pack
+      # The built client against the live API, with a real token: nothing is published if this fails. The token is a
+      # read-only one for a charity that holds made-up records only, and lasts 90 days at most (CONTRIBUTING.md).
+      # A run by hand does this check even when there is nothing to release: the way to try a new token.
+      - name: Check the built client against the live API
+        if: steps.version.outputs.version != '' || github.event_name == 'workflow_dispatch'
+        run: pnpm test:live
+        env:
+          GOOD_EGGS_API_TOKEN: ${{ secrets.GOOD_EGGS_API_TOKEN }}
       - name: Publish, unless this version is already there
         if: steps.version.outputs.version != ''
         run: |
