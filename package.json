@@ -50,7 +50,7 @@
   "devDependencies": {
     "@dan.farr/kiln": "0.1.8",
     "@types/node": "^22",
-    "typescript": "5.7.3",
+    "typescript": "7.1.2",
     "vitest": "4.1.12"
   }
 }
